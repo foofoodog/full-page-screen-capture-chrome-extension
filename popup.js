@@ -41,13 +41,55 @@ function getFilename(contentURL) {
 //
 
 
-function displayCaptures(filenames) {
-    if (!filenames || !filenames.length) {
+var DEFAULT_OPTIONS = {
+    autoCopy: true,
+    skipResultTab: true
+};
+
+
+async function copyBlobToClipboard(blob) {
+    if (!blob || !navigator.clipboard || !window.ClipboardItem) {
+        return false;
+    }
+    try {
+        await navigator.clipboard.write([
+            new ClipboardItem({ 'image/png': blob })
+        ]);
+        return true;
+    } catch (err) {
+        console.warn('Clipboard copy failed:', err);
+        return false;
+    }
+}
+
+
+async function handleBlobs(blobs, filename, options) {
+    if (!blobs || !blobs.length) {
         show('uh-oh');
         return;
     }
 
-    _displayCapture(filenames);
+    var copied = false;
+    if (options.autoCopy && blobs.length === 1) {
+        copied = await copyBlobToClipboard(blobs[0]);
+    }
+
+    if (options.skipResultTab && copied) {
+        hide('loading');
+        show('copied');
+        return;
+    }
+
+    CaptureAPI.saveBlobs(blobs, filename, function(filenames) {
+        if (!filenames || !filenames.length) {
+            show('uh-oh');
+            return;
+        }
+        if (copied) {
+            filenames = [filenames[0] + '&copied=1'];
+        }
+        _displayCapture(filenames);
+    }, errorHandler);
 }
 
 
@@ -87,7 +129,11 @@ function _displayCapture(filenames, index) {
 
 
 function errorHandler(reason) {
-    show('uh-oh'); // TODO - extra uh-oh info?
+    if (reason === 'invalid url') {
+        show('invalid');
+    } else {
+        show('uh-oh');
+    }
 }
 
 
@@ -102,7 +148,10 @@ function progress(complete) {
 }
 
 
-function splitnotifier() {
+function splitnotifier(count) {
+    if (count) {
+        $('screenshot-count').innerText = count;
+    }
     show('split-image');
 }
 
@@ -111,12 +160,21 @@ function splitnotifier() {
 // start doing stuff immediately! - including error cases
 //
 
-chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
-    var tab = tabs[0];
-    currentTab = tab; // used in later calls to get tab info
+chrome.storage.sync.get(DEFAULT_OPTIONS, function(options) {
+    chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
+        var tab = tabs[0];
+        currentTab = tab; // used in later calls to get tab info
 
-    var filename = getFilename(tab.url);
+        var filename = getFilename(tab.url);
 
-    CaptureAPI.captureToFiles(tab, filename, displayCaptures,
-                              errorHandler, progress, splitnotifier);
+        CaptureAPI.captureToBlobs(
+            tab,
+            function(blobs) {
+                handleBlobs(blobs, filename, options);
+            },
+            errorHandler,
+            progress,
+            splitnotifier
+        );
+    });
 });

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>Full Page Screen Capture Options</title>
+    <style>
+      body {
+        font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        color: #222;
+        margin: 0;
+        padding: 16px 20px;
+        min-width: 320px;
+      }
+      h1 {
+        font-size: 15px;
+        margin: 0 0 12px;
+      }
+      .option {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        margin-bottom: 12px;
+        cursor: pointer;
+      }
+      .option input {
+        margin-top: 3px;
+      }
+      .hint {
+        display: block;
+        color: #666;
+        font-size: 12px;
+        margin-top: 2px;
+      }
+      #status {
+        color: #2b7a3d;
+        font-size: 12px;
+        min-height: 18px;
+        margin-top: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Options</h1>
+    <label class="option">
+      <input type="checkbox" id="autoCopy">
+      <span>
+        Auto-copy screenshot to clipboard
+        <span class="hint">Copies single-image captures to your clipboard automatically.</span>
+      </span>
+    </label>
+    <label class="option">
+      <input type="checkbox" id="skipResultTab">
+      <span>
+        Do not open download/copy page
+        <span class="hint">When auto-copy succeeds, stay on the current tab without opening the viewer. Split multi-image captures will still open the viewer.</span>
+      </span>
+    </label>
+    <div id="status"></div>
+    <script src="options.js"></script>
+  </body>
+</html>

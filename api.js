@@ -11,7 +11,10 @@ window.CaptureAPI = (function() {
     //
 
     var matches = ['http://*/*', 'https://*/*', 'ftp://*/*', 'file://*/*'],
-        noMatches = [/^https?:\/\/chrome.google.com\/.*$/];
+        noMatches = [
+            /^https?:\/\/chrome\.google\.com\/.*$/,
+            /^https?:\/\/chromewebstore\.google\.com\/.*$/
+        ];
 
     function isValidUrl(url) {
         // couldn't find a better way to tell if executeScript
@@ -42,57 +45,69 @@ window.CaptureAPI = (function() {
     }
 
 
-    function capture(data, screenshots, sendResponse, splitnotifier) {
+    function capture(data, screenshots, sendResponse, splitnotifier, errback) {
         chrome.tabs.captureVisibleTab(
             null, {format: 'png'}, function(dataURI) {
-                if (dataURI) {
-                    var image = new Image();
-                    image.onload = function() {
-                        data.image = {width: image.width, height: image.height};
-
-                        // given device mode emulation or zooming, we may end up with
-                        // a different sized image than expected, so let's adjust to
-                        // match it!
-                        if (data.windowWidth !== image.width) {
-                            var scale = image.width / data.windowWidth;
-                            data.x *= scale;
-                            data.y *= scale;
-                            data.totalWidth *= scale;
-                            data.totalHeight *= scale;
-                        }
-
-                        // lazy initialization of screenshot canvases (since we need to wait
-                        // for actual image size)
-                        if (!screenshots.length) {
-                            Array.prototype.push.apply(
-                                screenshots,
-                                _initScreenshots(data.totalWidth, data.totalHeight)
-                            );
-                            if (screenshots.length > 1) {
-                                if (splitnotifier) {
-                                    splitnotifier();
-                                }
-                                $('screenshot-count').innerText = screenshots.length;
-                            }
-                        }
-
-                        // draw it on matching screenshot canvases
-                        _filterScreenshots(
-                            data.x, data.y, image.width, image.height, screenshots
-                        ).forEach(function(screenshot) {
-                            screenshot.ctx.drawImage(
-                                image,
-                                data.x - screenshot.left,
-                                data.y - screenshot.top
-                            );
-                        });
-
-                        // send back log data for debugging (but keep it truthy to
-                        // indicate success)
-                        sendResponse(JSON.stringify(data, null, 4) || true);
-                    };
-                    image.src = dataURI;
+                if (chrome.runtime.lastError || !dataURI) {
+                    var msg = chrome.runtime.lastError
+                        ? chrome.runtime.lastError.message
+                        : 'captureVisibleTab returned empty dataURI';
+                    console.error('captureVisibleTab failed:', msg);
+                    sendResponse(false);
+                    if (errback) {
+                        errback(msg);
+                    }
+                    return;
                 }
+                var image = new Image();
+                image.onload = function() {
+                    data.image = {width: image.width, height: image.height};
+
+                    // given device mode emulation or zooming, we may end up with
+                    // a different sized image than expected, so let's adjust to
+                    // match it!
+                    if (data.windowWidth !== image.width) {
+                        var scale = image.width / data.windowWidth;
+                        data.x *= scale;
+                        data.y *= scale;
+                        data.totalWidth *= scale;
+                        data.totalHeight *= scale;
+                    }
+
+                    // lazy initialization of screenshot canvases (since we need to wait
+                    // for actual image size)
+                    if (!screenshots.length) {
+                        Array.prototype.push.apply(
+                            screenshots,
+                            _initScreenshots(data.totalWidth, data.totalHeight)
+                        );
+                        if (screenshots.length > 1 && splitnotifier) {
+                            splitnotifier(screenshots.length);
+                        }
+                    }
+
+                    // draw it on matching screenshot canvases
+                    _filterScreenshots(
+                        data.x, data.y, image.width, image.height, screenshots
+                    ).forEach(function(screenshot) {
+                        screenshot.ctx.drawImage(
+                            image,
+                            data.x - screenshot.left,
+                            data.y - screenshot.top
+                        );
+                    });
+
+                    // send back log data for debugging (but keep it truthy to
+                    // indicate success)
+                    sendResponse(JSON.stringify(data, null, 4) || true);
+                };
+                image.onerror = function() {
+                    sendResponse(false);
+                    if (errback) {
+                        errback('Failed to load captured image');
+                    }
+                };
+                image.src = dataURI;
             });
     }
 
@@ -187,32 +202,38 @@ window.CaptureAPI = (function() {
     }
 
 
+    async function _pruneOldFiles(root, maxAgeMs) {
+        var now = Date.now();
+        for await (var entry of root.values()) {
+            if (entry.kind === 'file') {
+                try {
+                    var file = await entry.getFile();
+                    if (now - file.lastModified > maxAgeMs) {
+                        await root.removeEntry(entry.name);
+                    }
+                } catch (e) {
+                    // ignore individual cleanup errors
+                }
+            }
+        }
+    }
+
+
     function saveBlob(blob, filename, index, callback, errback) {
         filename = _addFilenameSuffix(filename, index);
 
-        function onwriteend() {
-            // open the file that now contains the blob - calling
-            // `openPage` again if we had to split up the image
-            var urlName = ('filesystem:chrome-extension://' +
-                           chrome.i18n.getMessage('@@extension_id') +
-                           '/temporary/' + filename);
+        (async function() {
+            var root = await navigator.storage.getDirectory();
+            await _pruneOldFiles(root, 10 * 60 * 1000);
+            var fileHandle = await root.getFileHandle(filename, {create: true});
+            var writable = await fileHandle.createWritable();
+            await writable.write(blob);
+            await writable.close();
 
-            callback(urlName);
-        }
-
-        // come up with file-system size with a little buffer
-        var size = blob.size + (1024 / 2);
-
-        // create a blob for writing to a file
-        var reqFileSystem = window.requestFileSystem || window.webkitRequestFileSystem;
-        reqFileSystem(window.TEMPORARY, size, function(fs){
-            fs.root.getFile(filename, {create: true}, function(fileEntry) {
-                fileEntry.createWriter(function(fileWriter) {
-                    fileWriter.onwriteend = onwriteend;
-                    fileWriter.write(blob);
-                }, errback); // TODO - standardize error callbacks?
-            }, errback);
-        }, errback);
+            var viewerUrl = (chrome.runtime.getURL('result.html') +
+                             '?file=' + encodeURIComponent(filename));
+            callback(viewerUrl);
+        })().catch(errback);
     }
 
 
@@ -238,71 +259,91 @@ window.CaptureAPI = (function() {
         progress = progress || noop;
 
         if (!isValidUrl(tab.url)) {
-            errback('invalid url'); // TODO errors
+            errback('invalid url');
+            return;
         }
 
-        // TODO will this stack up if run multiple times? (I think it will get cleared?)
-        chrome.runtime.onMessage.addListener(function(request, sender, sendResponse) {
+        function onMessage(request, sender, sendResponse) {
             if (request.msg === 'capture') {
                 progress(request.complete);
-                capture(request, screenshots, sendResponse, splitnotifier);
+                capture(request, screenshots, sendResponse, splitnotifier, function(err) {
+                    chrome.runtime.onMessage.removeListener(onMessage);
+                    errback(err);
+                });
 
-                // https://developer.chrome.com/extensions/messaging#simple
-                //
                 // If you want to asynchronously use sendResponse, add return true;
                 // to the onMessage event handler.
-                //
                 return true;
             } else {
                 console.error('Unknown message received from content script: ' + request.msg);
+                chrome.runtime.onMessage.removeListener(onMessage);
                 errback('internal error');
                 return false;
             }
-        });
+        }
 
-        chrome.tabs.executeScript(tab.id, {file: 'page.js'}, function() {
-            if (timedOut) {
-                console.error('Timed out too early while waiting for ' +
-                              'chrome.tabs.executeScript. Try increasing the timeout.');
-            } else {
-                loaded = true;
-                progress(0);
+        chrome.runtime.onMessage.addListener(onMessage);
 
-                initiateCapture(tab, function() {
-                    callback(getBlobs(screenshots));
-                });
+        chrome.scripting.executeScript(
+            {target: {tabId: tab.id}, files: ['page.js']},
+            function() {
+                if (chrome.runtime.lastError) {
+                    loaded = true;
+                    chrome.runtime.onMessage.removeListener(onMessage);
+                    errback(chrome.runtime.lastError.message);
+                    return;
+                }
+                if (timedOut) {
+                    console.error('Timed out too early while waiting for ' +
+                                  'chrome.scripting.executeScript. Try increasing the timeout.');
+                } else {
+                    loaded = true;
+                    progress(0);
+
+                    initiateCapture(tab, function() {
+                        chrome.runtime.onMessage.removeListener(onMessage);
+                        callback(getBlobs(screenshots));
+                    });
+                }
             }
-        });
+        );
 
         window.setTimeout(function() {
             if (!loaded) {
                 timedOut = true;
+                chrome.runtime.onMessage.removeListener(onMessage);
                 errback('execute timeout');
             }
         }, timeout);
     }
 
 
+    function saveBlobs(blobs, filename, callback, errback) {
+        var i = 0,
+            len = blobs.length,
+            filenames = [];
+
+        (function doNext() {
+            saveBlob(blobs[i], filename, i, function(url) {
+                i++;
+                filenames.push(url);
+                i >= len ? callback(filenames, blobs) : doNext();
+            }, errback);
+        })();
+    }
+
+
     function captureToFiles(tab, filename, callback, errback, progress, splitnotifier) {
         captureToBlobs(tab, function(blobs) {
-            var i = 0,
-                len = blobs.length,
-                filenames = [];
-
-            (function doNext() {
-                saveBlob(blobs[i], filename, i, function(filename) {
-                    i++;
-                    filenames.push(filename);
-                    i >= len ? callback(filenames) : doNext();
-                }, errback);
-            })();
+            saveBlobs(blobs, filename, callback, errback);
         }, errback, progress, splitnotifier);
     }
 
 
     return {
         captureToBlobs: captureToBlobs,
-        captureToFiles: captureToFiles
+        captureToFiles: captureToFiles,
+        saveBlobs: saveBlobs
     };
 
 })();

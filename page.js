@@ -1,5 +1,5 @@
 
-var CAPTURE_DELAY = 150;
+var CAPTURE_DELAY = 550;
 
 function onMessage(data, sender, callback) {
     if (data.msg === 'scrollPage') {
@@ -134,18 +134,18 @@ function getPositions(callback) {
         // Need to wait for things to settle
         window.setTimeout(function() {
             // In case the below callback never returns, cleanup
-            var cleanUpTimeout = window.setTimeout(cleanUp, 1250);
+            var cleanUpTimeout = window.setTimeout(cleanUp, 5000);
 
             chrome.runtime.sendMessage(data, function(captured) {
                 window.clearTimeout(cleanUpTimeout);
 
-                if (captured) {
-                    // Move on to capture next arrangement.
-                    processArrangements();
-                } else {
+                if (chrome.runtime.lastError || !captured) {
                     // If there's an error in popup.js, the response value can be
                     // undefined, so cleanup
                     cleanUp();
+                } else {
+                    // Move on to capture next arrangement.
+                    processArrangements();
                 }
             });
 
