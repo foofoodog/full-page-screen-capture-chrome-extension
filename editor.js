@@ -1,0 +1,780 @@
+(function(global) {
+    'use strict';
+
+    function AnnotationEditor(options) {
+        this.canvas = options.canvas;
+        this.ctx = this.canvas.getContext('2d');
+        this.workspace = options.workspace;
+        this.textOverlay = options.textOverlay;
+        this.textInput = options.textInput;
+        this.cropBar = options.cropBar;
+        this.onStateChange = options.onStateChange || function() {};
+
+        this.baseSource = null;
+        this.annotations = [];
+        this.undoStack = [];
+        this.redoStack = [];
+
+        this.tool = 'arrow';
+        this.color = '#ff2d55';
+        this.strokeSize = 4;
+        this.stepCounter = 1;
+
+        this.zoomMode = 'fit'; // 'fit' | 'custom'
+        this.zoom = 1;
+
+        this.isDrawing = false;
+        this.draft = null;
+        this.selectedIndex = -1;
+        this.dragOffset = null;
+        this.isDraggingSelection = false;
+        this.pendingTextPos = null;
+        this.cropRect = null;
+
+        this._bindEvents();
+    }
+
+    AnnotationEditor.prototype.loadImage = function(img) {
+        var base = document.createElement('canvas');
+        base.width = img.naturalWidth || img.width;
+        base.height = img.naturalHeight || img.height;
+        base.getContext('2d').drawImage(img, 0, 0);
+
+        this.baseSource = base;
+        this.annotations = [];
+        this.undoStack = [];
+        this.redoStack = [];
+        this.selectedIndex = -1;
+        this.stepCounter = 1;
+        this.cropRect = null;
+
+        this.canvas.width = base.width;
+        this.canvas.height = base.height;
+        this.workspace.style.display = 'inline-block';
+
+        this.setZoomMode('fit');
+        this.render();
+        this._notify();
+    };
+
+    AnnotationEditor.prototype.setTool = function(tool) {
+        if (this.pendingTextPos) {
+            this._commitText();
+        }
+        if (this.tool === 'crop' && tool !== 'crop') {
+            this.cancelCrop();
+        }
+        this.tool = tool;
+        this.selectedIndex = -1;
+        this.canvas.className = 'tool-' + tool;
+        this.render();
+        this._notify();
+    };
+
+    AnnotationEditor.prototype.setColor = function(color) {
+        this.color = color;
+        if (this.selectedIndex >= 0 && this.annotations[this.selectedIndex]) {
+            this._pushUndo();
+            this.annotations[this.selectedIndex].color = color;
+            this.render();
+        }
+        if (this.pendingTextPos) {
+            this.textInput.style.color = color;
+        }
+    };
+
+    AnnotationEditor.prototype.setStrokeSize = function(size) {
+        this.strokeSize = size;
+        if (this.selectedIndex >= 0 && this.annotations[this.selectedIndex]) {
+            this._pushUndo();
+            this.annotations[this.selectedIndex].size = size;
+            this.render();
+        }
+    };
+
+    AnnotationEditor.prototype.setZoomMode = function(mode, customZoom) {
+        if (!this.baseSource) return;
+        this.zoomMode = mode;
+        if (mode === 'fit') {
+            var maxWidth = Math.max(320, window.innerWidth - 48);
+            this.zoom = Math.min(1, maxWidth / this.baseSource.width);
+        } else if (typeof customZoom === 'number') {
+            this.zoom = Math.max(0.15, Math.min(3, customZoom));
+        }
+        this._applyZoom();
+        this._notify();
+    };
+
+    AnnotationEditor.prototype.adjustZoom = function(delta) {
+        this.setZoomMode('custom', this.zoom + delta);
+    };
+
+    AnnotationEditor.prototype._applyZoom = function() {
+        if (!this.baseSource) return;
+        var displayW = Math.max(1, Math.round(this.baseSource.width * this.zoom));
+        var displayH = Math.max(1, Math.round(this.baseSource.height * this.zoom));
+        this.canvas.style.width = displayW + 'px';
+        this.canvas.style.height = displayH + 'px';
+    };
+
+    AnnotationEditor.prototype._getImagePoint = function(e) {
+        var rect = this.canvas.getBoundingClientRect();
+        return {
+            x: (e.clientX - rect.left) * (this.canvas.width / rect.width),
+            y: (e.clientY - rect.top) * (this.canvas.height / rect.height)
+        };
+    };
+
+    AnnotationEditor.prototype._snapshot = function() {
+        return {
+            baseSource: this.baseSource,
+            annotations: JSON.parse(JSON.stringify(this.annotations)),
+            stepCounter: this.stepCounter
+        };
+    };
+
+    AnnotationEditor.prototype._pushUndo = function() {
+        this.undoStack.push(this._snapshot());
+        if (this.undoStack.length > 60) {
+            this.undoStack.shift();
+        }
+        this.redoStack = [];
+        this._notify();
+    };
+
+    AnnotationEditor.prototype.undo = function() {
+        if (this.pendingTextPos) {
+            this._cancelText();
+            return;
+        }
+        if (!this.undoStack.length) return;
+        this.redoStack.push(this._snapshot());
+        var prev = this.undoStack.pop();
+        this._restoreSnapshot(prev);
+    };
+
+    AnnotationEditor.prototype.redo = function() {
+        if (!this.redoStack.length) return;
+        this.undoStack.push(this._snapshot());
+        var next = this.redoStack.pop();
+        this._restoreSnapshot(next);
+    };
+
+    AnnotationEditor.prototype._restoreSnapshot = function(snap) {
+        this.baseSource = snap.baseSource;
+        this.annotations = snap.annotations;
+        this.stepCounter = snap.stepCounter;
+        this.selectedIndex = -1;
+        this.cropRect = null;
+        this.cropBar.style.display = 'none';
+        if (this.canvas.width !== this.baseSource.width || this.canvas.height !== this.baseSource.height) {
+            this.canvas.width = this.baseSource.width;
+            this.canvas.height = this.baseSource.height;
+            this.setZoomMode(this.zoomMode, this.zoom);
+        }
+        this.render();
+        this._notify();
+    };
+
+    AnnotationEditor.prototype.clearAll = function() {
+        if (!this.annotations.length) return;
+        this._pushUndo();
+        this.annotations = [];
+        this.selectedIndex = -1;
+        this.stepCounter = 1;
+        this.render();
+        this._notify();
+    };
+
+    AnnotationEditor.prototype.deleteSelected = function() {
+        if (this.selectedIndex < 0 || this.selectedIndex >= this.annotations.length) return;
+        this._pushUndo();
+        this.annotations.splice(this.selectedIndex, 1);
+        this.selectedIndex = -1;
+        this.render();
+        this._notify();
+    };
+
+    AnnotationEditor.prototype._bindEvents = function() {
+        var self = this;
+
+        window.addEventListener('resize', function() {
+            if (self.zoomMode === 'fit') {
+                self.setZoomMode('fit');
+            }
+        });
+
+        this.canvas.addEventListener('mousedown', function(e) {
+            if (e.button !== 0 || !self.baseSource) return;
+            self._onMouseDown(e);
+        });
+
+        window.addEventListener('mousemove', function(e) {
+            if (!self.isDrawing && !self.isDraggingSelection) return;
+            self._onMouseMove(e);
+        });
+
+        window.addEventListener('mouseup', function(e) {
+            if (!self.isDrawing && !self.isDraggingSelection) return;
+            self._onMouseUp(e);
+        });
+
+        this.textInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                self._cancelText();
+            } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || !e.shiftKey)) {
+                e.preventDefault();
+                self._commitText();
+            }
+        });
+
+        this.textInput.addEventListener('blur', function() {
+            if (self.pendingTextPos) {
+                self._commitText();
+            }
+        });
+    };
+
+    AnnotationEditor.prototype._onMouseDown = function(e) {
+        if (this.pendingTextPos) {
+            this._commitText();
+            return;
+        }
+
+        var pt = this._getImagePoint(e);
+
+        if (this.tool === 'select') {
+            var hit = this._hitTest(pt.x, pt.y);
+            this.selectedIndex = hit;
+            if (hit >= 0) {
+                this._pushUndo();
+                this.isDraggingSelection = true;
+                this.dragOffset = { x: pt.x, y: pt.y };
+            }
+            this.render();
+            this._notify();
+            return;
+        }
+
+        if (this.tool === 'text') {
+            this._openTextInput(pt);
+            return;
+        }
+
+        if (this.tool === 'step') {
+            this._pushUndo();
+            this.annotations.push({
+                type: 'step',
+                x: pt.x,
+                y: pt.y,
+                number: this.stepCounter++,
+                color: this.color,
+                size: this.strokeSize
+            });
+            this.render();
+            this._notify();
+            return;
+        }
+
+        this.isDrawing = true;
+
+        if (this.tool === 'crop') {
+            this.cropRect = { x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
+            this.cropBar.style.display = 'none';
+            this.render();
+            return;
+        }
+
+        if (this.tool === 'pencil' || this.tool === 'marker') {
+            this.draft = {
+                type: this.tool,
+                color: this.color,
+                size: this.strokeSize,
+                points: [{ x: pt.x, y: pt.y }]
+            };
+        } else {
+            this.draft = {
+                type: this.tool,
+                color: this.color,
+                size: this.strokeSize,
+                x1: pt.x,
+                y1: pt.y,
+                x2: pt.x,
+                y2: pt.y
+            };
+        }
+        this.render();
+    };
+
+    AnnotationEditor.prototype._onMouseMove = function(e) {
+        var pt = this._getImagePoint(e);
+
+        if (this.isDraggingSelection && this.selectedIndex >= 0) {
+            var dx = pt.x - this.dragOffset.x;
+            var dy = pt.y - this.dragOffset.y;
+            this.dragOffset = pt;
+            this._moveAnnotation(this.annotations[this.selectedIndex], dx, dy);
+            this.render();
+            return;
+        }
+
+        if (!this.isDrawing) return;
+
+        if (this.tool === 'crop' && this.cropRect) {
+            this.cropRect.x2 = Math.max(0, Math.min(this.baseSource.width, pt.x));
+            this.cropRect.y2 = Math.max(0, Math.min(this.baseSource.height, pt.y));
+            this.render();
+            return;
+        }
+
+        if (!this.draft) return;
+
+        if (this.draft.type === 'pencil' || this.draft.type === 'marker') {
+            if (e.shiftKey) {
+                var start = this.draft.points[0];
+                var mdx = pt.x - start.x;
+                var mdy = pt.y - start.y;
+                var end = Math.abs(mdx) >= Math.abs(mdy)
+                    ? { x: pt.x, y: start.y }
+                    : { x: start.x, y: pt.y };
+                this.draft.points = [start, end];
+            } else {
+                this.draft.points.push({ x: pt.x, y: pt.y });
+            }
+        } else {
+            var x2 = pt.x;
+            var y2 = pt.y;
+            if (e.shiftKey) {
+                var sdx = x2 - this.draft.x1;
+                var sdy = y2 - this.draft.y1;
+                if (this.draft.type === 'line' || this.draft.type === 'arrow') {
+                    var angle = Math.round(Math.atan2(sdy, sdx) / (Math.PI / 4)) * (Math.PI / 4);
+                    var len = Math.hypot(sdx, sdy);
+                    x2 = this.draft.x1 + Math.cos(angle) * len;
+                    y2 = this.draft.y1 + Math.sin(angle) * len;
+                } else if (this.draft.type === 'rect' || this.draft.type === 'ellipse') {
+                    var side = Math.max(Math.abs(sdx), Math.abs(sdy));
+                    x2 = this.draft.x1 + (sdx >= 0 ? side : -side);
+                    y2 = this.draft.y1 + (sdy >= 0 ? side : -side);
+                }
+            }
+            this.draft.x2 = x2;
+            this.draft.y2 = y2;
+        }
+        this.render();
+    };
+
+    AnnotationEditor.prototype._onMouseUp = function() {
+        if (this.isDraggingSelection) {
+            this.isDraggingSelection = false;
+            this.dragOffset = null;
+            this._notify();
+            return;
+        }
+
+        if (!this.isDrawing) return;
+        this.isDrawing = false;
+
+        if (this.tool === 'crop') {
+            if (this.cropRect) {
+                var norm = this._normalizeRect(this.cropRect);
+                if (norm.w >= 10 && norm.h >= 10) {
+                    this.cropBar.style.display = 'flex';
+                } else {
+                    this.cropRect = null;
+                }
+            }
+            this.render();
+            return;
+        }
+
+        if (!this.draft) return;
+
+        var valid = true;
+        if (this.draft.type === 'pencil' || this.draft.type === 'marker') {
+            valid = this.draft.points.length >= 2;
+        } else {
+            valid = Math.hypot(this.draft.x2 - this.draft.x1, this.draft.y2 - this.draft.y1) >= 4;
+        }
+
+        if (valid) {
+            this._pushUndo();
+            this.annotations.push(this.draft);
+        }
+        this.draft = null;
+        this.render();
+        this._notify();
+    };
+
+    AnnotationEditor.prototype._openTextInput = function(pt) {
+        this.pendingTextPos = pt;
+        var fontSizePx = this._fontSizeForStroke(this.strokeSize);
+        var displayFontSize = Math.max(12, Math.round(fontSizePx * this.zoom));
+
+        this.textOverlay.style.left = Math.round(pt.x * this.zoom) + 'px';
+        this.textOverlay.style.top = Math.round(pt.y * this.zoom) + 'px';
+        this.textOverlay.style.display = 'block';
+
+        this.textInput.value = '';
+        this.textInput.style.color = this.color;
+        this.textInput.style.fontSize = displayFontSize + 'px';
+        this.textInput.focus();
+    };
+
+    AnnotationEditor.prototype._commitText = function() {
+        if (!this.pendingTextPos) return;
+        var text = this.textInput.value.trim();
+        var pt = this.pendingTextPos;
+        this.pendingTextPos = null;
+        this.textOverlay.style.display = 'none';
+
+        if (text) {
+            this._pushUndo();
+            this.annotations.push({
+                type: 'text',
+                x: pt.x,
+                y: pt.y,
+                text: text,
+                color: this.color,
+                size: this.strokeSize
+            });
+            this.render();
+            this._notify();
+        }
+    };
+
+    AnnotationEditor.prototype._cancelText = function() {
+        this.pendingTextPos = null;
+        this.textOverlay.style.display = 'none';
+    };
+
+    AnnotationEditor.prototype.applyCrop = function() {
+        if (!this.cropRect || !this.baseSource) return;
+        var r = this._normalizeRect(this.cropRect);
+        var x = Math.max(0, Math.round(r.x));
+        var y = Math.max(0, Math.round(r.y));
+        var w = Math.min(this.baseSource.width - x, Math.round(r.w));
+        var h = Math.min(this.baseSource.height - y, Math.round(r.h));
+        if (w < 10 || h < 10) {
+            this.cancelCrop();
+            return;
+        }
+
+        this._pushUndo();
+
+        var croppedBase = document.createElement('canvas');
+        croppedBase.width = w;
+        croppedBase.height = h;
+        croppedBase.getContext('2d').drawImage(this.baseSource, x, y, w, h, 0, 0, w, h);
+
+        this.baseSource = croppedBase;
+        for (var i = 0; i < this.annotations.length; i++) {
+            this._moveAnnotation(this.annotations[i], -x, -y);
+        }
+
+        this.cropRect = null;
+        this.cropBar.style.display = 'none';
+        this.canvas.width = w;
+        this.canvas.height = h;
+        this.setZoomMode(this.zoomMode, this.zoom);
+        this.render();
+        this._notify();
+    };
+
+    AnnotationEditor.prototype.cancelCrop = function() {
+        this.cropRect = null;
+        this.cropBar.style.display = 'none';
+        this.render();
+    };
+
+    AnnotationEditor.prototype._fontSizeForStroke = function(size) {
+        return Math.round(14 + size * 3.5);
+    };
+
+    AnnotationEditor.prototype._normalizeRect = function(r) {
+        var x = Math.min(r.x1, r.x2);
+        var y = Math.min(r.y1, r.y2);
+        return {
+            x: x,
+            y: y,
+            w: Math.abs(r.x2 - r.x1),
+            h: Math.abs(r.y2 - r.y1)
+        };
+    };
+
+    AnnotationEditor.prototype._moveAnnotation = function(ann, dx, dy) {
+        if (ann.type === 'pencil' || ann.type === 'marker') {
+            for (var i = 0; i < ann.points.length; i++) {
+                ann.points[i].x += dx;
+                ann.points[i].y += dy;
+            }
+        } else if (ann.type === 'text' || ann.type === 'step') {
+            ann.x += dx;
+            ann.y += dy;
+        } else {
+            ann.x1 += dx;
+            ann.y1 += dy;
+            ann.x2 += dx;
+            ann.y2 += dy;
+        }
+    };
+
+    AnnotationEditor.prototype._getBounds = function(ann) {
+        var pad = Math.max(8, ann.size * 2);
+        if (ann.type === 'pencil' || ann.type === 'marker') {
+            var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            for (var i = 0; i < ann.points.length; i++) {
+                var p = ann.points[i];
+                if (p.x < minX) minX = p.x;
+                if (p.y < minY) minY = p.y;
+                if (p.x > maxX) maxX = p.x;
+                if (p.y > maxY) maxY = p.y;
+            }
+            return { x: minX - pad, y: minY - pad, w: maxX - minX + pad * 2, h: maxY - minY + pad * 2 };
+        }
+        if (ann.type === 'step') {
+            var r = 14 + ann.size * 1.5;
+            return { x: ann.x - r - 4, y: ann.y - r - 4, w: (r + 4) * 2, h: (r + 4) * 2 };
+        }
+        if (ann.type === 'text') {
+            var fontSize = this._fontSizeForStroke(ann.size);
+            var lines = ann.text.split('\n');
+            this.ctx.save();
+            this.ctx.font = '700 ' + fontSize + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+            var maxW = 0;
+            for (var j = 0; j < lines.length; j++) {
+                maxW = Math.max(maxW, this.ctx.measureText(lines[j]).width);
+            }
+            this.ctx.restore();
+            return {
+                x: ann.x - 4,
+                y: ann.y - 4,
+                w: Math.max(24, maxW + 12),
+                h: Math.max(24, lines.length * fontSize * 1.25 + 8)
+            };
+        }
+        var nr = this._normalizeRect(ann);
+        return { x: nr.x - pad, y: nr.y - pad, w: nr.w + pad * 2, h: nr.h + pad * 2 };
+    };
+
+    AnnotationEditor.prototype._hitTest = function(x, y) {
+        for (var i = this.annotations.length - 1; i >= 0; i--) {
+            var b = this._getBounds(this.annotations[i]);
+            if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
+                return i;
+            }
+        }
+        return -1;
+    };
+
+    AnnotationEditor.prototype.render = function(targetCtx, includeOverlays) {
+        if (!this.baseSource) return;
+        var ctx = targetCtx || this.ctx;
+        var showOverlays = includeOverlays !== false;
+
+        ctx.clearRect(0, 0, this.baseSource.width, this.baseSource.height);
+        ctx.drawImage(this.baseSource, 0, 0);
+
+        for (var i = 0; i < this.annotations.length; i++) {
+            this._drawAnnotation(ctx, this.annotations[i]);
+        }
+
+        if (showOverlays && this.draft) {
+            this._drawAnnotation(ctx, this.draft);
+        }
+
+        if (showOverlays && this.selectedIndex >= 0 && this.annotations[this.selectedIndex]) {
+            var b = this._getBounds(this.annotations[this.selectedIndex]);
+            ctx.save();
+            ctx.strokeStyle = '#8b5cf6';
+            ctx.lineWidth = Math.max(2, 2 / this.zoom);
+            ctx.setLineDash([6 / this.zoom, 4 / this.zoom]);
+            ctx.strokeRect(b.x, b.y, b.w, b.h);
+            ctx.restore();
+        }
+
+        if (showOverlays && this.cropRect) {
+            var cr = this._normalizeRect(this.cropRect);
+            ctx.save();
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+            ctx.beginPath();
+            ctx.rect(0, 0, this.baseSource.width, this.baseSource.height);
+            ctx.rect(cr.x, cr.y, cr.w, cr.h);
+            ctx.fill('evenodd');
+
+            ctx.strokeStyle = '#8b5cf6';
+            ctx.lineWidth = Math.max(2, 2 / this.zoom);
+            ctx.strokeRect(cr.x, cr.y, cr.w, cr.h);
+            ctx.restore();
+        }
+    };
+
+    AnnotationEditor.prototype._drawAnnotation = function(ctx, ann) {
+        ctx.save();
+        ctx.strokeStyle = ann.color;
+        ctx.fillStyle = ann.color;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = ann.size;
+
+        if (ann.type === 'pencil') {
+            this._drawPath(ctx, ann.points);
+        } else if (ann.type === 'marker') {
+            ctx.globalAlpha = 0.35;
+            ctx.lineWidth = ann.size * 3.5;
+            this._drawPath(ctx, ann.points);
+        } else if (ann.type === 'line') {
+            ctx.beginPath();
+            ctx.moveTo(ann.x1, ann.y1);
+            ctx.lineTo(ann.x2, ann.y2);
+            ctx.stroke();
+        } else if (ann.type === 'arrow') {
+            this._drawArrow(ctx, ann.x1, ann.y1, ann.x2, ann.y2, ann.size);
+        } else if (ann.type === 'rect') {
+            var r = this._normalizeRect(ann);
+            ctx.strokeRect(r.x, r.y, r.w, r.h);
+        } else if (ann.type === 'ellipse') {
+            var er = this._normalizeRect(ann);
+            ctx.beginPath();
+            ctx.ellipse(
+                er.x + er.w / 2,
+                er.y + er.h / 2,
+                Math.max(1, er.w / 2),
+                Math.max(1, er.h / 2),
+                0, 0, Math.PI * 2
+            );
+            ctx.stroke();
+        } else if (ann.type === 'pixelate') {
+            this._drawPixelate(ctx, ann);
+        } else if (ann.type === 'text') {
+            this._drawText(ctx, ann);
+        } else if (ann.type === 'step') {
+            this._drawStep(ctx, ann);
+        }
+
+        ctx.restore();
+    };
+
+    AnnotationEditor.prototype._drawPath = function(ctx, points) {
+        if (!points.length) return;
+        ctx.beginPath();
+        ctx.moveTo(points[0].x, points[0].y);
+        for (var i = 1; i < points.length; i++) {
+            ctx.lineTo(points[i].x, points[i].y);
+        }
+        ctx.stroke();
+    };
+
+    AnnotationEditor.prototype._drawArrow = function(ctx, x1, y1, x2, y2, size) {
+        var angle = Math.atan2(y2 - y1, x2 - x1);
+        var headLen = Math.max(12, size * 3.6);
+        var lineEndX = x2 - Math.cos(angle) * (headLen * 0.65);
+        var lineEndY = y2 - Math.sin(angle) * (headLen * 0.65);
+
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(lineEndX, lineEndY);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(
+            x2 - headLen * Math.cos(angle - Math.PI / 6),
+            y2 - headLen * Math.sin(angle - Math.PI / 6)
+        );
+        ctx.lineTo(
+            x2 - headLen * Math.cos(angle + Math.PI / 6),
+            y2 - headLen * Math.sin(angle + Math.PI / 6)
+        );
+        ctx.closePath();
+        ctx.fill();
+    };
+
+    AnnotationEditor.prototype._drawPixelate = function(ctx, ann) {
+        var r = this._normalizeRect(ann);
+        var x = Math.max(0, Math.floor(r.x));
+        var y = Math.max(0, Math.floor(r.y));
+        var w = Math.min(this.baseSource.width - x, Math.ceil(r.w));
+        var h = Math.min(this.baseSource.height - y, Math.ceil(r.h));
+        if (w < 2 || h < 2) return;
+
+        var blockSize = Math.max(8, Math.round(ann.size * 2.5));
+        var smallW = Math.max(1, Math.floor(w / blockSize));
+        var smallH = Math.max(1, Math.floor(h / blockSize));
+
+        var tmp = document.createElement('canvas');
+        tmp.width = smallW;
+        tmp.height = smallH;
+        var tctx = tmp.getContext('2d');
+        tctx.drawImage(this.baseSource, x, y, w, h, 0, 0, smallW, smallH);
+
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(tmp, 0, 0, smallW, smallH, x, y, w, h);
+    };
+
+    AnnotationEditor.prototype._drawText = function(ctx, ann) {
+        var fontSize = this._fontSizeForStroke(ann.size);
+        ctx.font = '700 ' + fontSize + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.textBaseline = 'top';
+        var lines = ann.text.split('\n');
+        var lineHeight = fontSize * 1.25;
+
+        ctx.lineWidth = Math.max(2, fontSize * 0.14);
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)';
+        for (var i = 0; i < lines.length; i++) {
+            var ly = ann.y + i * lineHeight;
+            ctx.strokeText(lines[i], ann.x, ly);
+            ctx.fillText(lines[i], ann.x, ly);
+        }
+    };
+
+    AnnotationEditor.prototype._drawStep = function(ctx, ann) {
+        var radius = 14 + ann.size * 1.5;
+        ctx.beginPath();
+        ctx.arc(ann.x, ann.y, radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 ' + Math.round(radius * 1.05) + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(ann.number), ann.x, ann.y + 1);
+    };
+
+    AnnotationEditor.prototype.exportBlob = function() {
+        var self = this;
+        return new Promise(function(resolve, reject) {
+            if (!self.baseSource) {
+                reject(new Error('No image loaded'));
+                return;
+            }
+            var out = document.createElement('canvas');
+            out.width = self.baseSource.width;
+            out.height = self.baseSource.height;
+            self.render(out.getContext('2d'), false);
+            out.toBlob(function(blob) {
+                if (blob) resolve(blob);
+                else reject(new Error('Failed to encode PNG'));
+            }, 'image/png');
+        });
+    };
+
+    AnnotationEditor.prototype._notify = function() {
+        this.onStateChange({
+            tool: this.tool,
+            canUndo: this.undoStack.length > 0,
+            canRedo: this.redoStack.length > 0,
+            hasAnnotations: this.annotations.length > 0,
+            hasSelection: this.selectedIndex >= 0,
+            zoom: this.zoom,
+            zoomMode: this.zoomMode
+        });
+    };
+
+    global.AnnotationEditor = AnnotationEditor;
+})(window);

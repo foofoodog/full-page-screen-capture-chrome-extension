@@ -43,7 +43,7 @@ function getFilename(contentURL) {
 
 var DEFAULT_OPTIONS = {
     autoCopy: true,
-    skipResultTab: true
+    skipResultTab: false
 };
 
 
@@ -77,6 +77,18 @@ async function handleBlobs(blobs, filename, options) {
     if (options.skipResultTab && copied) {
         hide('loading');
         show('copied');
+        var annotateBtn = $('open-annotator');
+        if (annotateBtn) {
+            annotateBtn.onclick = function() {
+                CaptureAPI.saveBlobs(blobs, filename, function(filenames) {
+                    if (!filenames || !filenames.length) {
+                        show('uh-oh');
+                        return;
+                    }
+                    _displayCapture([filenames[0] + '&copied=1']);
+                }, errorHandler);
+            };
+        }
         return;
     }
 

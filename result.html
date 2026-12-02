@@ -3,87 +3,128 @@
   <head>
     <meta charset="utf-8">
     <title>Full Page Screen Capture</title>
-    <style>
-      body {
-        margin: 0;
-        background: #1e1e1e;
-        color: #f0f0f0;
-        font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      }
-      header {
-        position: sticky;
-        top: 0;
-        z-index: 10;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 10px 16px;
-        background: #2a2a2a;
-        border-bottom: 1px solid #3c3c3c;
-      }
-      #filename {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        color: #ccc;
-      }
-      .actions {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-      .btn {
-        display: none;
-        padding: 6px 14px;
-        border: none;
-        border-radius: 4px;
-        background: #3681b3;
-        color: #fff;
-        text-decoration: none;
-        font: inherit;
-        font-weight: 600;
-        white-space: nowrap;
-        cursor: pointer;
-      }
-      .btn:hover {
-        background: #2b6b96;
-      }
-      .btn.secondary {
-        background: #444;
-      }
-      .btn.secondary:hover {
-        background: #555;
-      }
-      main {
-        padding: 20px;
-        text-align: center;
-      }
-      #capture {
-        max-width: 100%;
-        height: auto;
-        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
-        background: #fff;
-      }
-      #error {
-        display: none;
-        margin: 40px auto;
-        color: #f77;
-      }
-    </style>
+    <link rel="stylesheet" href="editor.css">
   </head>
   <body>
     <header>
-      <span id="filename">Loading capture...</span>
+      <div class="header-left">
+        <span id="filename">Loading capture...</span>
+      </div>
+
+      <div class="toolbar" id="toolbar" aria-label="Annotation tools">
+        <div class="tool-group">
+          <button class="tool-btn" data-tool="select" title="Select / Move (V)">
+            <svg viewBox="0 0 24 24"><path d="M4 3l7 18 2.5-6.5L20 12 4 3z"/></svg>
+          </button>
+          <button class="tool-btn" data-tool="pencil" title="Pencil (P)">
+            <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+          </button>
+          <button class="tool-btn" data-tool="line" title="Line (L)">
+            <svg viewBox="0 0 24 24"><line x1="5" y1="19" x2="19" y2="5"/></svg>
+          </button>
+          <button class="tool-btn active" data-tool="arrow" title="Arrow (A)">
+            <svg viewBox="0 0 24 24"><line x1="5" y1="19" x2="19" y2="5"/><polyline points="10 5 19 5 19 14"/></svg>
+          </button>
+          <button class="tool-btn" data-tool="rect" title="Rectangle (R)">
+            <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1"/></svg>
+          </button>
+          <button class="tool-btn" data-tool="ellipse" title="Circle / Ellipse (C)">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>
+          </button>
+          <button class="tool-btn" data-tool="marker" title="Highlighter / Marker (M)">
+            <svg viewBox="0 0 24 24"><path d="M9 11l-6 6v3h9l3-3"/><path d="M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>
+          </button>
+          <button class="tool-btn" data-tool="text" title="Text (T)">
+            <svg viewBox="0 0 24 24"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+          </button>
+          <button class="tool-btn" data-tool="pixelate" title="Pixelate / Blur (B)">
+            <svg viewBox="0 0 24 24">
+              <rect x="4" y="4" width="5" height="5" class="fill-only"/>
+              <rect x="14" y="4" width="5" height="5" class="fill-only"/>
+              <rect x="9" y="9" width="5" height="5" class="fill-only"/>
+              <rect x="4" y="14" width="5" height="5" class="fill-only"/>
+              <rect x="14" y="14" width="5" height="5" class="fill-only"/>
+            </svg>
+          </button>
+          <button class="tool-btn" data-tool="step" title="Step Counter (N)">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M12 8v8"/><path d="M10 10l2-2"/>
+            </svg>
+          </button>
+          <button class="tool-btn" data-tool="crop" title="Crop (X)">
+            <svg viewBox="0 0 24 24"><path d="M6.13 1L6 16a2 2 0 0 0 2 2h15"/><path d="M1 6.13L16 6a2 2 0 0 1 2 2v15"/></svg>
+          </button>
+        </div>
+
+        <div class="tool-group color-swatches" aria-label="Colors">
+          <button class="swatch active" data-color="#ff2d55" style="background:#ff2d55" title="Red"></button>
+          <button class="swatch" data-color="#ff9500" style="background:#ff9500" title="Orange"></button>
+          <button class="swatch" data-color="#ffcc00" style="background:#ffcc00" title="Yellow"></button>
+          <button class="swatch" data-color="#34c759" style="background:#34c759" title="Green"></button>
+          <button class="swatch" data-color="#0a84ff" style="background:#0a84ff" title="Blue"></button>
+          <button class="swatch" data-color="#af52de" style="background:#af52de" title="Purple"></button>
+          <button class="swatch" data-color="#111111" style="background:#111111" title="Black"></button>
+          <button class="swatch" data-color="#ffffff" style="background:#ffffff" title="White"></button>
+          <input type="color" id="custom-color" value="#ff2d55" title="Custom color">
+        </div>
+
+        <div class="tool-group size-presets" aria-label="Thickness">
+          <button class="size-btn" data-size="2" title="Thin"><span class="size-dot" style="width:4px;height:4px"></span></button>
+          <button class="size-btn active" data-size="4" title="Medium"><span class="size-dot" style="width:7px;height:7px"></span></button>
+          <button class="size-btn" data-size="8" title="Thick"><span class="size-dot" style="width:11px;height:11px"></span></button>
+          <button class="size-btn" data-size="14" title="Extra Thick"><span class="size-dot" style="width:15px;height:15px"></span></button>
+        </div>
+
+        <div class="tool-group">
+          <button class="tool-btn" id="undo-btn" title="Undo (Ctrl+Z)" disabled>
+            <svg viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+          </button>
+          <button class="tool-btn" id="redo-btn" title="Redo (Ctrl+Y / Ctrl+Shift+Z)" disabled>
+            <svg viewBox="0 0 24 24"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg>
+          </button>
+          <button class="tool-btn" id="delete-btn" title="Delete Selected (Del)" disabled>
+            <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+          </button>
+          <button class="tool-btn" id="clear-btn" title="Clear All Annotations" disabled>
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="8" y1="8" x2="16" y2="16"/><line x1="16" y1="8" x2="8" y2="16"/></svg>
+          </button>
+        </div>
+
+        <div class="zoom-group">
+          <button class="zoom-text-btn" id="zoom-out" title="Zoom Out">-</button>
+          <button class="zoom-text-btn active" id="zoom-fit" title="Fit to Window Width">Fit</button>
+          <button class="zoom-text-btn" id="zoom-100" title="Actual Size (100%)">100%</button>
+          <button class="zoom-text-btn" id="zoom-in" title="Zoom In">+</button>
+        </div>
+      </div>
+
       <div class="actions">
-        <button id="copy" class="btn secondary" type="button">Copy Image</button>
-        <a id="download" class="btn">Download PNG</a>
+        <button id="copy" class="btn primary" type="button" title="Copy annotated image to clipboard (Ctrl+C)">Copy Image</button>
+        <button id="download" class="btn secondary" type="button" title="Download annotated PNG (Ctrl+S)">Download PNG</button>
       </div>
     </header>
+
     <main>
       <p id="error"></p>
-      <img id="capture" alt="Captured page" />
+      <div id="workspace">
+        <canvas id="editor-canvas" class="tool-arrow"></canvas>
+        <div id="text-overlay">
+          <textarea id="text-input" rows="2" placeholder="Type text..."></textarea>
+        </div>
+      </div>
+      <div id="hint-bar">
+        Shortcuts: <strong>A</strong> Arrow &middot; <strong>R</strong> Rect &middot; <strong>C</strong> Circle &middot; <strong>L</strong> Line &middot; <strong>P</strong> Pencil &middot; <strong>M</strong> Marker &middot; <strong>T</strong> Text &middot; <strong>B</strong> Pixelate &middot; <strong>N</strong> Step &middot; <strong>X</strong> Crop &middot; <strong>V</strong> Select &middot; <strong>Ctrl+C</strong> Copy &middot; <strong>Ctrl+Z</strong> Undo
+      </div>
     </main>
+
+    <div id="crop-bar">
+      <span>Crop selection ready</span>
+      <button id="crop-apply" class="crop-action" type="button">Apply Crop (Enter)</button>
+      <button id="crop-cancel" class="crop-action" type="button">Cancel (Esc)</button>
+    </div>
+
+    <script src="editor.js"></script>
     <script src="result.js"></script>
   </body>
 </html>

@@ -1,6 +1,6 @@
 var DEFAULT_OPTIONS = {
     autoCopy: true,
-    skipResultTab: true
+    skipResultTab: false
 };
 
 var autoCopyEl = document.getElementById('autoCopy');
