@@ -401,6 +401,7 @@
     document.getElementById('crop-cancel').addEventListener('click', function() { editor.cancelCrop(); });
     document.getElementById('crop-copy').addEventListener('click', copyCropSelection);
     document.getElementById('crop-cut').addEventListener('click', cutCropSelection);
+    document.getElementById('crop-float').addEventListener('click', function() { editor.cutCropToElement(); });
 
     async function copyAnnotatedImage() {
         if (!navigator.clipboard || !window.ClipboardItem) {

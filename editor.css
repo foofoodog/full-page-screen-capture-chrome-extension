@@ -374,6 +374,15 @@ main {
   background: #b45309;
 }
 
+#crop-float {
+  background: #0891b2;
+  color: #fff;
+}
+
+#crop-float:hover {
+  background: #0e7490;
+}
+
 #crop-delete {
   background: #dc2626;
   color: #fff;
