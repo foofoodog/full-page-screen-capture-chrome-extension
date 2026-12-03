@@ -16,13 +16,34 @@
     var cropBar = document.getElementById('crop-bar');
     var hintBar = document.getElementById('hint-bar');
 
-    if (hintBar && window.chrome && chrome.storage && chrome.storage.sync) {
-        chrome.storage.sync.get({ showHintBar: true }, function(opts) {
-            hintBar.style.display = opts.showHintBar ? 'block' : 'none';
+    if (window.chrome && chrome.storage && chrome.storage.sync) {
+        chrome.storage.sync.get({
+            showHintBar: true,
+            showGrid: false,
+            gridSize: 20,
+            snapToGrid: false,
+            showAlignGuides: true
+        }, function(opts) {
+            if (hintBar) hintBar.style.display = opts.showHintBar ? 'block' : 'none';
+            editor.setGridOptions({
+                showGrid: opts.showGrid,
+                gridSize: opts.gridSize,
+                snapToGrid: opts.snapToGrid,
+                showAlignGuides: opts.showAlignGuides
+            });
         });
         chrome.storage.onChanged.addListener(function(changes, area) {
-            if (area === 'sync' && changes.showHintBar) {
+            if (area !== 'sync') return;
+            if (hintBar && changes.showHintBar) {
                 hintBar.style.display = changes.showHintBar.newValue ? 'block' : 'none';
+            }
+            var gridPatch = {};
+            if (changes.showGrid) gridPatch.showGrid = changes.showGrid.newValue;
+            if (changes.gridSize) gridPatch.gridSize = changes.gridSize.newValue;
+            if (changes.snapToGrid) gridPatch.snapToGrid = changes.snapToGrid.newValue;
+            if (changes.showAlignGuides) gridPatch.showAlignGuides = changes.showAlignGuides.newValue;
+            if (Object.keys(gridPatch).length) {
+                editor.setGridOptions(gridPatch);
             }
         });
     }
@@ -31,6 +52,7 @@
     var redoBtn = document.getElementById('redo-btn');
     var deleteBtn = document.getElementById('delete-btn');
     var clearBtn = document.getElementById('clear-btn');
+    var gridBtn = document.getElementById('grid-btn');
     var zoomFitBtn = document.getElementById('zoom-fit');
     var zoom100Btn = document.getElementById('zoom-100');
     var customColorInput = document.getElementById('custom-color');
@@ -148,6 +170,7 @@
             textBgBtn.textContent = state.textBg ? 'On' : 'Off';
             fillOnDeleteBtn.classList.toggle('active', Boolean(state.fillOnDelete));
             fillOnDeleteBtn.textContent = state.fillOnDelete ? 'On' : 'Off';
+            gridBtn.classList.toggle('active', Boolean(state.showGrid));
 
             zoomFitBtn.classList.toggle('active', state.zoomMode === 'fit');
             zoom100Btn.textContent = Math.round(state.zoom * 100) + '%';
@@ -318,6 +341,15 @@
     redoBtn.addEventListener('click', function() { editor.redo(); });
     deleteBtn.addEventListener('click', function() { editor.deleteSelected(); });
     clearBtn.addEventListener('click', function() { editor.clearAll(); });
+
+    function toggleGrid() {
+        var next = !editor.showGrid;
+        editor.setGridOptions({ showGrid: next });
+        if (window.chrome && chrome.storage && chrome.storage.sync) {
+            chrome.storage.sync.set({ showGrid: next });
+        }
+    }
+    gridBtn.addEventListener('click', toggleGrid);
 
     document.getElementById('zoom-out').addEventListener('click', function() { editor.adjustZoom(-0.2); });
     document.getElementById('zoom-in').addEventListener('click', function() { editor.adjustZoom(0.2); });
@@ -497,6 +529,12 @@
         if (e.key === 'Escape' && editor.cropRect) {
             e.preventDefault();
             editor.cancelCrop();
+            return;
+        }
+        if (!mod && !e.altKey && key === 'g') {
+            e.preventDefault();
+            closeToolOptions();
+            toggleGrid();
             return;
         }
         if (!mod && !e.altKey && SHORTCUT_TOOLS[key]) {

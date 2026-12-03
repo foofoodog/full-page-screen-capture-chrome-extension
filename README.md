@@ -19,7 +19,7 @@ A Manifest V3 Chrome extension for capturing full-page screenshots and annotatin
   - **Bucket Fill (`F`)**: Click a transparent or solid region to flood-fill it with the active color.
   - **Eraser (`E`)**: Paints directly onto the base image using the active color without creating selectable annotation layers.
   - **Select/Move (`V`)**: Select, reposition, recolor, resize, or delete (`Del`/`Backspace`) existing annotations, including pasted images (`Ctrl+V`).
-- **Styling, Navigation & Persistence**: 8 color swatches plus a custom color picker, 4 stroke-size presets, `Ctrl + Wheel` cursor-centered zoom, `Ctrl + Drag` panning, full Undo/Redo (`Ctrl+Z`, `Ctrl+Y` / `Ctrl+Shift+Z`), and automatic persistence of your last-used tool, color, thickness, and text/shape options.
+- **Styling, Navigation & Persistence**: 8 color swatches plus a custom color picker, 4 stroke-size presets, `Ctrl + Wheel` cursor-centered zoom, `Ctrl + Drag` panning, toggleable alignment grid (`G`), grid snapping & smart alignment guides (configurable in Extension Options), full Undo/Redo (`Ctrl+Z`, `Ctrl+Y` / `Ctrl+Shift+Z`), and automatic persistence of your last-used tool, color, thickness, and text/shape options.
 - **Copy & Paste Workflow**:
   - **Copy Image (`Ctrl+C`)**: Renders the screenshot and all annotations at full resolution and copies the PNG to your clipboard for immediate pasting.
   - **Download PNG (`Ctrl+S`)**: Saves the annotated full-resolution PNG to disk.

@@ -62,6 +62,34 @@
         <span class="hint">Displays the floating shortcut reference at the bottom of the annotation editor.</span>
       </span>
     </label>
+    <label class="option">
+      <input type="checkbox" id="showGrid">
+      <span>
+        Show alignment grid
+        <span class="hint">Displays an overlay grid in the editor (can also be toggled from the toolbar).</span>
+      </span>
+    </label>
+    <div class="option" style="cursor:default;align-items:center;">
+      <label for="gridSize" style="flex:1;">
+        Grid spacing (px)
+        <span class="hint">Distance between grid lines and snap increments.</span>
+      </label>
+      <input type="number" id="gridSize" min="4" max="200" step="2" value="20" style="width:68px;padding:4px 6px;border:1px solid #ccc;border-radius:4px;font:inherit;">
+    </div>
+    <label class="option">
+      <input type="checkbox" id="snapToGrid">
+      <span>
+        Snap moved elements to grid
+        <span class="hint">Snaps annotations to the grid spacing when dragging with Select (V).</span>
+      </span>
+    </label>
+    <label class="option">
+      <input type="checkbox" id="showAlignGuides">
+      <span>
+        Show alignment hints
+        <span class="hint">Displays guide lines when a moved element aligns with other elements' edges or centers.</span>
+      </span>
+    </label>
     <div id="status"></div>
     <script src="options.js"></script>
   </body>

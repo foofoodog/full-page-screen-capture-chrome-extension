@@ -27,6 +27,14 @@
         this.fillMode = 'none';
         this.rulerUnit = 'in-mm';
         this.fillOnDelete = false;
+        this.showGrid = false;
+        this.gridSize = 20;
+        this.snapToGrid = false;
+        this.showAlignGuides = true;
+        this.activeGuides = null;
+        this.dragStartPt = null;
+        this.dragStartAnn = null;
+        this.dragStartBounds = null;
         this.stepCounter = 1;
 
         this.zoomMode = 'fit'; // 'fit' | 'custom'
@@ -173,6 +181,15 @@
 
     AnnotationEditor.prototype.setFillOnDelete = function(fillOnDelete) {
         this.fillOnDelete = Boolean(fillOnDelete);
+        this._notify();
+    };
+
+    AnnotationEditor.prototype.setGridOptions = function(opts) {
+        if (typeof opts.showGrid === 'boolean') this.showGrid = opts.showGrid;
+        if (typeof opts.gridSize === 'number') this.gridSize = Math.max(4, Math.min(200, opts.gridSize));
+        if (typeof opts.snapToGrid === 'boolean') this.snapToGrid = opts.snapToGrid;
+        if (typeof opts.showAlignGuides === 'boolean') this.showAlignGuides = opts.showAlignGuides;
+        this.render();
         this._notify();
     };
 
@@ -453,6 +470,10 @@
                 this._pushUndo();
                 this.isDraggingSelection = true;
                 this.dragOffset = { x: pt.x, y: pt.y };
+                this.dragStartPt = { x: pt.x, y: pt.y };
+                this.dragStartAnn = this._cloneAnnotations([this.annotations[hit]])[0];
+                this.dragStartBounds = this._getBounds(this.annotations[hit]);
+                this.activeGuides = null;
             }
             this.render();
             this._notify();
@@ -561,11 +582,67 @@
     AnnotationEditor.prototype._onMouseMove = function(e) {
         var pt = this._getImagePoint(e);
 
-        if (this.isDraggingSelection && this.selectedIndex >= 0) {
-            var dx = pt.x - this.dragOffset.x;
-            var dy = pt.y - this.dragOffset.y;
-            this.dragOffset = pt;
-            this._moveAnnotation(this.annotations[this.selectedIndex], dx, dy);
+        if (this.isDraggingSelection && this.selectedIndex >= 0 && this.dragStartAnn && this.dragStartBounds) {
+            var rawDx = pt.x - this.dragStartPt.x;
+            var rawDy = pt.y - this.dragStartPt.y;
+            var sb = this.dragStartBounds;
+            var targetX = sb.x + rawDx;
+            var targetY = sb.y + rawDy;
+
+            if (this.snapToGrid && this.gridSize >= 2) {
+                targetX = Math.round(targetX / this.gridSize) * this.gridSize;
+                targetY = Math.round(targetY / this.gridSize) * this.gridSize;
+            }
+
+            var guidesX = [];
+            var guidesY = [];
+            if (this.showAlignGuides) {
+                var tol = 6 / (this.zoom || 1);
+                var myX = [targetX, targetX + sb.w / 2, targetX + sb.w];
+                var myY = [targetY, targetY + sb.h / 2, targetY + sb.h];
+                var bestDx = null;
+                var bestDy = null;
+
+                for (var ai = 0; ai < this.annotations.length; ai++) {
+                    if (ai === this.selectedIndex) continue;
+                    var ob = this._getBounds(this.annotations[ai]);
+                    var obX = [ob.x, ob.x + ob.w / 2, ob.x + ob.w];
+                    var obY = [ob.y, ob.y + ob.h / 2, ob.y + ob.h];
+
+                    for (var mx = 0; mx < 3; mx++) {
+                        for (var ox = 0; ox < 3; ox++) {
+                            var diffX = obX[ox] - myX[mx];
+                            if (Math.abs(diffX) <= tol) {
+                                if (bestDx === null || Math.abs(diffX) < Math.abs(bestDx)) {
+                                    bestDx = diffX;
+                                }
+                                if (guidesX.indexOf(obX[ox]) === -1) guidesX.push(obX[ox]);
+                            }
+                        }
+                    }
+                    for (var my = 0; my < 3; my++) {
+                        for (var oy = 0; oy < 3; oy++) {
+                            var diffY = obY[oy] - myY[my];
+                            if (Math.abs(diffY) <= tol) {
+                                if (bestDy === null || Math.abs(diffY) < Math.abs(bestDy)) {
+                                    bestDy = diffY;
+                                }
+                                if (guidesY.indexOf(obY[oy]) === -1) guidesY.push(obY[oy]);
+                            }
+                        }
+                    }
+                }
+
+                if (!this.snapToGrid) {
+                    if (bestDx !== null) targetX += bestDx;
+                    if (bestDy !== null) targetY += bestDy;
+                }
+            }
+
+            this.activeGuides = (guidesX.length || guidesY.length) ? { x: guidesX, y: guidesY } : null;
+            var moved = this._cloneAnnotations([this.dragStartAnn])[0];
+            this._moveAnnotation(moved, targetX - sb.x, targetY - sb.y);
+            this.annotations[this.selectedIndex] = moved;
             this.render();
             return;
         }
@@ -652,6 +729,11 @@
         if (this.isDraggingSelection) {
             this.isDraggingSelection = false;
             this.dragOffset = null;
+            this.dragStartPt = null;
+            this.dragStartAnn = null;
+            this.dragStartBounds = null;
+            this.activeGuides = null;
+            this.render();
             this._notify();
             return;
         }
@@ -1053,12 +1135,49 @@
         ctx.clearRect(0, 0, this.baseSource.width, this.baseSource.height);
         ctx.drawImage(this.baseSource, 0, 0);
 
+        if (showOverlays && this.showGrid && this.gridSize >= 4) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(139, 92, 246, 0.25)';
+            ctx.lineWidth = Math.max(1, 1 / (this.zoom || 1));
+            ctx.beginPath();
+            for (var gx = this.gridSize; gx < this.baseSource.width; gx += this.gridSize) {
+                ctx.moveTo(gx, 0);
+                ctx.lineTo(gx, this.baseSource.height);
+            }
+            for (var gy = this.gridSize; gy < this.baseSource.height; gy += this.gridSize) {
+                ctx.moveTo(0, gy);
+                ctx.lineTo(this.baseSource.width, gy);
+            }
+            ctx.stroke();
+            ctx.restore();
+        }
+
         for (var i = 0; i < this.annotations.length; i++) {
             this._drawAnnotation(ctx, this.annotations[i]);
         }
 
         if (showOverlays && this.draft) {
             this._drawAnnotation(ctx, this.draft);
+        }
+
+        if (showOverlays && this.activeGuides) {
+            ctx.save();
+            ctx.strokeStyle = '#22d3ee';
+            ctx.lineWidth = Math.max(1, 1.5 / (this.zoom || 1));
+            ctx.setLineDash([5 / (this.zoom || 1), 4 / (this.zoom || 1)]);
+            ctx.beginPath();
+            for (var gxi = 0; gxi < this.activeGuides.x.length; gxi++) {
+                var vx = this.activeGuides.x[gxi];
+                ctx.moveTo(vx, 0);
+                ctx.lineTo(vx, this.baseSource.height);
+            }
+            for (var gyi = 0; gyi < this.activeGuides.y.length; gyi++) {
+                var hy = this.activeGuides.y[gyi];
+                ctx.moveTo(0, hy);
+                ctx.lineTo(this.baseSource.width, hy);
+            }
+            ctx.stroke();
+            ctx.restore();
         }
 
         if (showOverlays && this.selectedIndex >= 0 && this.annotations[this.selectedIndex]) {
@@ -1484,6 +1603,7 @@
             textBg: this.textBg,
             rulerUnit: this.rulerUnit,
             fillOnDelete: this.fillOnDelete,
+            showGrid: this.showGrid,
             canUndo: this.undoStack.length > 0,
             canRedo: this.redoStack.length > 0,
             hasAnnotations: this.annotations.length > 0,
