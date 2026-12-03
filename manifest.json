@@ -2,7 +2,7 @@
   "name": "Full Page Screen Capture",
   "version": "1.1.0",
   "manifest_version": 3,
-  "description": "Screen capture your current page in entirety and reliably!",
+  "description": "Capture full-page or visible-tab screenshots and annotate them locally with shapes, text, pixelate, ruler, and cutouts.",
   "action": {
     "default_icon": "icon-999.png",
     "default_popup": "popup.html"
