@@ -339,8 +339,20 @@
         this._notify();
     };
 
+    AnnotationEditor.prototype._canGroupSelection = function() {
+        if (this.selectedIndices.length < 2) return false;
+        var firstGid = null;
+        for (var i = 0; i < this.selectedIndices.length; i++) {
+            var a = this.annotations[this.selectedIndices[i]];
+            if (!a || !a.groupId) return true;
+            if (firstGid === null) firstGid = a.groupId;
+            else if (a.groupId !== firstGid) return true;
+        }
+        return false;
+    };
+
     AnnotationEditor.prototype.groupSelected = function() {
-        if (this.selectedIndices.length < 2) return;
+        if (!this._canGroupSelection()) return;
         this._pushUndo();
         var gid = 'g' + (this.nextGroupId++);
         for (var i = 0; i < this.selectedIndices.length; i++) {
@@ -1765,7 +1777,7 @@
             canRedo: this.redoStack.length > 0,
             hasAnnotations: this.annotations.length > 0,
             hasSelection: this.selectedIndices.length > 0,
-            canGroup: this.selectedIndices.length >= 2,
+            canGroup: this._canGroupSelection(),
             canUngroup: canUngroup,
             zoom: this.zoom,
             zoomMode: this.zoomMode
