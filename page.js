@@ -104,6 +104,10 @@ function getPositions(callback) {
         window.scrollTo(originalX, originalY);
     }
 
+    var CAPTURE_MIN_INTERVAL = 515;
+    var SETTLE_DELAY = 50;
+    var lastCaptureAt = 0;
+
     (function processArrangements() {
         if (!arrangements.length) {
             cleanUp();
@@ -129,10 +133,13 @@ function getPositions(callback) {
             devicePixelRatio: window.devicePixelRatio
         };
 
-        // console.log('>> DATA', JSON.stringify(data, null, 4));
+        var delay = lastCaptureAt
+            ? Math.max(SETTLE_DELAY, CAPTURE_MIN_INTERVAL - (Date.now() - lastCaptureAt))
+            : SETTLE_DELAY;
 
-        // Need to wait for things to settle
+        // Need to wait for things to settle and respect Chrome's capture rate quota
         window.setTimeout(function() {
+            lastCaptureAt = Date.now();
             // In case the below callback never returns, cleanup
             var cleanUpTimeout = window.setTimeout(cleanUp, 5000);
 
@@ -149,6 +156,6 @@ function getPositions(callback) {
                 }
             });
 
-        }, CAPTURE_DELAY);
+        }, delay);
     })();
 }

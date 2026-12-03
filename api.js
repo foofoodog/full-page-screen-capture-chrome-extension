@@ -169,27 +169,14 @@ window.CaptureAPI = (function() {
 
 
     function getBlobs(screenshots) {
-        return screenshots.map(function(screenshot) {
-            var dataURI = screenshot.canvas.toDataURL();
-
-            // convert base64 to raw binary data held in a string
-            // doesn't handle URLEncoded DataURIs
-            var byteString = atob(dataURI.split(',')[1]);
-
-            // separate out the mime component
-            var mimeString = dataURI.split(',')[0].split(':')[1].split(';')[0];
-
-            // write the bytes of the string to an ArrayBuffer
-            var ab = new ArrayBuffer(byteString.length);
-            var ia = new Uint8Array(ab);
-            for (var i = 0; i < byteString.length; i++) {
-                ia[i] = byteString.charCodeAt(i);
-            }
-
-            // create a blob for writing to a file
-            var blob = new Blob([ab], {type: mimeString});
-            return blob;
-        });
+        return Promise.all(screenshots.map(function(screenshot) {
+            return new Promise(function(resolve, reject) {
+                screenshot.canvas.toBlob(function(blob) {
+                    if (blob) resolve(blob);
+                    else reject(new Error('Failed to encode screenshot PNG'));
+                }, 'image/png');
+            });
+        }));
     }
 
 
@@ -293,7 +280,9 @@ window.CaptureAPI = (function() {
 
                     initiateCapture(tab, function() {
                         chrome.runtime.onMessage.removeListener(onMessage);
-                        callback(getBlobs(screenshots));
+                        getBlobs(screenshots).then(callback).catch(function(err) {
+                            errback(err && err.message ? err.message : 'Failed to encode PNG');
+                        });
                     });
                 }
             }
