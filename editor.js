@@ -345,7 +345,7 @@
             self.canvas.classList.remove('panning');
         });
 
-        this.workspace.addEventListener('wheel', function(e) {
+        window.addEventListener('wheel', function(e) {
             if (!(e.ctrlKey || e.metaKey) || !self.baseSource) return;
             e.preventDefault();
             var prevZoom = self.zoom;
