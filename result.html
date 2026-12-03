@@ -130,7 +130,11 @@
         <label>Style</label>
         <div style="display:flex;gap:4px;">
           <button class="style-toggle" id="dashed-btn" type="button" title="Dashed stroke">Dashed</button>
-          <button class="style-toggle" id="fill-btn" type="button" title="Translucent fill">Fill</button>
+          <select class="toolbar-select" id="fill-mode" title="Fill mode">
+            <option value="none">No Fill</option>
+            <option value="tint">Translucent</option>
+            <option value="solid">Solid</option>
+          </select>
         </div>
       </div>
       <div class="popover-row" id="opt-font-row">

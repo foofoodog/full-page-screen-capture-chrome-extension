@@ -44,7 +44,7 @@
     var optRulerRow = document.getElementById('opt-ruler-row');
 
     var dashedBtn = document.getElementById('dashed-btn');
-    var fillBtn = document.getElementById('fill-btn');
+    var fillModeEl = document.getElementById('fill-mode');
     var fontFamilyEl = document.getElementById('font-family');
     var fontSizeEl = document.getElementById('font-size');
     var textBgBtn = document.getElementById('text-bg-btn');
@@ -63,7 +63,7 @@
         fontSize: 24,
         textBg: false,
         dashed: false,
-        filled: false,
+        fillMode: 'none',
         rulerUnit: 'in-mm'
     };
 
@@ -140,7 +140,7 @@
             });
 
             dashedBtn.classList.toggle('active', Boolean(state.dashed));
-            fillBtn.classList.toggle('active', Boolean(state.filled));
+            fillModeEl.value = state.fillMode || 'none';
             textBgBtn.classList.toggle('active', Boolean(state.textBg));
             textBgBtn.textContent = state.textBg ? 'On' : 'Off';
 
@@ -196,7 +196,7 @@
 
         popoverTitle.textContent = TOOL_NAMES[tool] || 'Tool Options';
         optShapeRow.style.display = hasShapeOpts ? 'flex' : 'none';
-        fillBtn.style.display = hasFillOpt ? 'inline-block' : 'none';
+        fillModeEl.style.display = hasFillOpt ? 'inline-block' : 'none';
         optFontRow.style.display = hasTextOpts ? 'flex' : 'none';
         optFontSizeRow.style.display = hasTextOpts ? 'flex' : 'none';
         optTextBgRow.style.display = hasTextOpts ? 'flex' : 'none';
@@ -219,12 +219,13 @@
     selectSize(prefs.strokeSize);
     fontFamilyEl.value = prefs.fontFamily;
     fontSizeEl.value = String(prefs.fontSize);
+    fillModeEl.value = prefs.fillMode || 'none';
     rulerUnitEl.value = prefs.rulerUnit;
     editor.setFontFamily(prefs.fontFamily);
     editor.setFontSize(prefs.fontSize);
     editor.setTextBg(prefs.textBg);
     editor.setDashed(prefs.dashed);
-    editor.setFilled(prefs.filled);
+    editor.setFillMode(prefs.fillMode || 'none');
     editor.setRulerUnit(prefs.rulerUnit);
 
     toolButtons.forEach(function(btn) {
@@ -252,10 +253,10 @@
         editor.setDashed(prefs.dashed);
     });
 
-    fillBtn.addEventListener('click', function() {
-        prefs.filled = !prefs.filled;
+    fillModeEl.addEventListener('change', function() {
+        prefs.fillMode = fillModeEl.value;
         savePrefs();
-        editor.setFilled(prefs.filled);
+        editor.setFillMode(prefs.fillMode);
     });
 
     fontFamilyEl.addEventListener('change', function() {

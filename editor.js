@@ -24,7 +24,7 @@
         this.fontSize = 24;
         this.textBg = false;
         this.dashed = false;
-        this.filled = false;
+        this.fillMode = 'none';
         this.rulerUnit = 'in-mm';
         this.stepCounter = 1;
 
@@ -147,11 +147,11 @@
         this._notify();
     };
 
-    AnnotationEditor.prototype.setFilled = function(filled) {
-        this.filled = filled;
+    AnnotationEditor.prototype.setFillMode = function(fillMode) {
+        this.fillMode = fillMode;
         if (this.selectedIndex >= 0 && this.annotations[this.selectedIndex]) {
             this._pushUndo();
-            this.annotations[this.selectedIndex].filled = filled;
+            this.annotations[this.selectedIndex].fillMode = fillMode;
             this.render();
         }
         this._notify();
@@ -484,7 +484,7 @@
                 color: this.color,
                 size: this.strokeSize,
                 dashed: this.dashed,
-                filled: this.filled,
+                fillMode: this.fillMode,
                 unit: this.rulerUnit,
                 x1: pt.x,
                 y1: pt.y,
@@ -840,7 +840,9 @@
             this._drawArrow(ctx, ann.x1, ann.y1, ann.x2, ann.y2, ann.size);
         } else if (ann.type === 'rect') {
             var r = this._normalizeRect(ann);
-            if (ann.filled) {
+            if (ann.fillMode === 'solid') {
+                ctx.fillRect(r.x, r.y, r.w, r.h);
+            } else if (ann.fillMode === 'tint' || ann.filled) {
                 ctx.save();
                 ctx.globalAlpha = 0.22;
                 ctx.fillRect(r.x, r.y, r.w, r.h);
@@ -857,7 +859,9 @@
                 Math.max(1, er.h / 2),
                 0, 0, Math.PI * 2
             );
-            if (ann.filled) {
+            if (ann.fillMode === 'solid') {
+                ctx.fill();
+            } else if (ann.fillMode === 'tint' || ann.filled) {
                 ctx.save();
                 ctx.globalAlpha = 0.22;
                 ctx.fill();
@@ -1190,7 +1194,7 @@
         this.onStateChange({
             tool: this.tool,
             dashed: this.dashed,
-            filled: this.filled,
+            fillMode: this.fillMode,
             textBg: this.textBg,
             rulerUnit: this.rulerUnit,
             canUndo: this.undoStack.length > 0,

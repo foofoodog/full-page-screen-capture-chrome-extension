@@ -8,7 +8,7 @@ A Manifest V3 Chrome extension for capturing full-page screenshots and annotatin
 - **Built-In Annotation Editor**: Opens directly after capture so you can mark up screenshots without leaving the browser.
 - **Annotation Tools**:
   - **Arrow (`A`)**: Directional arrows with filled arrowheads (hold `Shift` to snap to 45-degree angles; right-click for dashed style).
-  - **Rectangle (`R`) & Circle/Ellipse (`C`)**: Outlined shapes (hold `Shift` for squares/circles; right-click for dashed stroke and translucent fill).
+  - **Rectangle (`R`) & Circle/Ellipse (`C`)**: Outlined shapes (hold `Shift` for squares/circles; right-click for dashed stroke and translucent or solid fill).
   - **Line (`L`)**: Straight lines (hold `Shift` to snap to 45-degree angles; right-click for dashed style).
   - **Pencil (`P`) & Highlighter/Marker (`M`)**: Freehand drawing and semi-transparent highlighting (hold `Shift` to snap horizontally or vertically).
   - **Text (`T`)**: Click anywhere to type multi-line text directly on the screenshot (right-click for font family, font size, and background pill toggle).
