@@ -1126,6 +1126,59 @@
         this._notify();
     };
 
+    AnnotationEditor.prototype.cutCropToElement = function() {
+        if (!this.cropRect || !this.baseSource) return;
+        var r = this._normalizeRect(this.cropRect);
+        var x = Math.max(0, Math.round(r.x));
+        var y = Math.max(0, Math.round(r.y));
+        var w = Math.min(this.baseSource.width - x, Math.round(r.w));
+        var h = Math.min(this.baseSource.height - y, Math.round(r.h));
+        if (w < 2 || h < 2) {
+            this.cancelCrop();
+            return;
+        }
+
+        this._pushUndo();
+
+        var cutCanvas = document.createElement('canvas');
+        cutCanvas.width = w;
+        cutCanvas.height = h;
+        cutCanvas.getContext('2d').drawImage(this.baseSource, x, y, w, h, 0, 0, w, h);
+
+        var clearedBase = document.createElement('canvas');
+        clearedBase.width = this.baseSource.width;
+        clearedBase.height = this.baseSource.height;
+        var bctx = clearedBase.getContext('2d');
+        bctx.drawImage(this.baseSource, 0, 0);
+        if (this.fillOnDelete) {
+            bctx.fillStyle = this.color;
+            bctx.fillRect(x, y, w, h);
+        } else {
+            bctx.clearRect(x, y, w, h);
+        }
+
+        this.baseSource = clearedBase;
+        this.annotations.push({
+            type: 'image',
+            x: x,
+            y: y,
+            w: w,
+            h: h,
+            size: 2,
+            img: cutCanvas
+        });
+
+        this.cropRect = null;
+        this.cropTargetIndex = -1;
+        this.cropBar.style.display = 'none';
+        this.tool = 'select';
+        this.selectedIndices = [this.annotations.length - 1];
+        this.canvas.className = 'tool-select';
+        this.canvas.style.cursor = '';
+        this.render();
+        this._notify();
+    };
+
     AnnotationEditor.prototype.bucketFill = function(startX, startY) {
         if (!this.baseSource) return;
         var w = this.baseSource.width;

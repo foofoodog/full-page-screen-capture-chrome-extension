@@ -508,7 +508,8 @@
         if (mod && key === 'x') {
             if (editor.cropRect) {
                 e.preventDefault();
-                cutCropSelection();
+                if (e.shiftKey) editor.cutCropToElement();
+                else cutCropSelection();
             }
             return;
         }
