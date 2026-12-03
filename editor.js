@@ -18,6 +18,11 @@
         this.tool = 'arrow';
         this.color = '#ff2d55';
         this.strokeSize = 4;
+        this.fontFamily = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+        this.fontSize = 24;
+        this.textBg = false;
+        this.dashed = false;
+        this.filled = false;
         this.stepCounter = 1;
 
         this.zoomMode = 'fit'; // 'fit' | 'custom'
@@ -30,6 +35,9 @@
         this.isDraggingSelection = false;
         this.pendingTextPos = null;
         this.cropRect = null;
+        this.spaceDown = false;
+        this.isPanning = false;
+        this.panStart = null;
 
         this._bindEvents();
     }
@@ -92,6 +100,94 @@
         }
     };
 
+    AnnotationEditor.prototype.setFontFamily = function(fontFamily) {
+        this.fontFamily = fontFamily;
+        if (this.selectedIndex >= 0 && this.annotations[this.selectedIndex] && this.annotations[this.selectedIndex].type === 'text') {
+            this._pushUndo();
+            this.annotations[this.selectedIndex].fontFamily = fontFamily;
+            this.render();
+        }
+        if (this.pendingTextPos) {
+            this.textInput.style.fontFamily = fontFamily;
+        }
+    };
+
+    AnnotationEditor.prototype.setFontSize = function(fontSize) {
+        this.fontSize = fontSize;
+        if (this.selectedIndex >= 0 && this.annotations[this.selectedIndex] && this.annotations[this.selectedIndex].type === 'text') {
+            this._pushUndo();
+            this.annotations[this.selectedIndex].fontSize = fontSize;
+            this.render();
+        }
+        if (this.pendingTextPos) {
+            this.textInput.style.fontSize = Math.max(12, Math.round(fontSize * this.zoom)) + 'px';
+        }
+    };
+
+    AnnotationEditor.prototype.setTextBg = function(textBg) {
+        this.textBg = textBg;
+        if (this.selectedIndex >= 0 && this.annotations[this.selectedIndex] && this.annotations[this.selectedIndex].type === 'text') {
+            this._pushUndo();
+            this.annotations[this.selectedIndex].textBg = textBg;
+            this.render();
+        }
+        this._notify();
+    };
+
+    AnnotationEditor.prototype.setDashed = function(dashed) {
+        this.dashed = dashed;
+        if (this.selectedIndex >= 0 && this.annotations[this.selectedIndex]) {
+            this._pushUndo();
+            this.annotations[this.selectedIndex].dashed = dashed;
+            this.render();
+        }
+        this._notify();
+    };
+
+    AnnotationEditor.prototype.setFilled = function(filled) {
+        this.filled = filled;
+        if (this.selectedIndex >= 0 && this.annotations[this.selectedIndex]) {
+            this._pushUndo();
+            this.annotations[this.selectedIndex].filled = filled;
+            this.render();
+        }
+        this._notify();
+    };
+
+    AnnotationEditor.prototype.addImageOverlay = function(img) {
+        if (!this.baseSource) return;
+        var w = img.naturalWidth || img.width;
+        var h = img.naturalHeight || img.height;
+        var maxW = this.baseSource.width * 0.8;
+        if (w > maxW && maxW > 0) {
+            var s = maxW / w;
+            w = Math.round(w * s);
+            h = Math.round(h * s);
+        }
+
+        var rect = this.canvas.getBoundingClientRect();
+        var centerViewX = (window.innerWidth / 2 - rect.left) * (this.canvas.width / rect.width);
+        var centerViewY = (window.innerHeight / 2 - rect.top) * (this.canvas.height / rect.height);
+        var x = Math.max(0, Math.min(this.baseSource.width - w, Math.round(centerViewX - w / 2)));
+        var y = Math.max(0, Math.min(this.baseSource.height - h, Math.round(centerViewY - h / 2)));
+
+        this._pushUndo();
+        this.annotations.push({
+            type: 'image',
+            x: x,
+            y: y,
+            w: w,
+            h: h,
+            size: 2,
+            img: img
+        });
+        this.tool = 'select';
+        this.selectedIndex = this.annotations.length - 1;
+        this.canvas.className = 'tool-select';
+        this.render();
+        this._notify();
+    };
+
     AnnotationEditor.prototype.setZoomMode = function(mode, customZoom) {
         if (!this.baseSource) return;
         this.zoomMode = mode;
@@ -125,10 +221,22 @@
         };
     };
 
+    AnnotationEditor.prototype._cloneAnnotations = function(list) {
+        return list.map(function(ann) {
+            var copy = Object.assign({}, ann);
+            if (ann.points) {
+                copy.points = ann.points.map(function(p) {
+                    return { x: p.x, y: p.y };
+                });
+            }
+            return copy;
+        });
+    };
+
     AnnotationEditor.prototype._snapshot = function() {
         return {
             baseSource: this.baseSource,
-            annotations: JSON.parse(JSON.stringify(this.annotations)),
+            annotations: this._cloneAnnotations(this.annotations),
             stepCounter: this.stepCounter
         };
     };
@@ -204,18 +312,77 @@
             }
         });
 
+        window.addEventListener('keydown', function(e) {
+            if (e.code === 'Space' && document.activeElement !== self.textInput && !e.repeat) {
+                e.preventDefault();
+                self.spaceDown = true;
+                self.canvas.classList.add('pan-ready');
+            }
+        });
+
+        window.addEventListener('keyup', function(e) {
+            if (e.code === 'Space') {
+                self.spaceDown = false;
+                self.isPanning = false;
+                self.panStart = null;
+                self.canvas.classList.remove('pan-ready');
+                self.canvas.classList.remove('panning');
+            }
+        });
+
+        this.workspace.addEventListener('wheel', function(e) {
+            if (!(e.ctrlKey || e.metaKey) || !self.baseSource) return;
+            e.preventDefault();
+            var prevZoom = self.zoom;
+            var rect = self.canvas.getBoundingClientRect();
+            var imgX = (e.clientX - rect.left) / prevZoom;
+            var imgY = (e.clientY - rect.top) / prevZoom;
+
+            var step = e.deltaY < 0 ? 0.12 : -0.12;
+            self.setZoomMode('custom', prevZoom + step);
+
+            var newRect = self.canvas.getBoundingClientRect();
+            var targetClientX = newRect.left + imgX * self.zoom;
+            var targetClientY = newRect.top + imgY * self.zoom;
+            window.scrollBy(targetClientX - e.clientX, targetClientY - e.clientY);
+        }, { passive: false });
+
         this.canvas.addEventListener('mousedown', function(e) {
             if (e.button !== 0 || !self.baseSource) return;
             e.preventDefault();
+            if (self.spaceDown) {
+                self.isPanning = true;
+                self.panStart = {
+                    x: e.clientX,
+                    y: e.clientY,
+                    sx: window.scrollX,
+                    sy: window.scrollY
+                };
+                self.canvas.classList.add('panning');
+                return;
+            }
             self._onMouseDown(e);
         });
 
         window.addEventListener('mousemove', function(e) {
+            if (self.isPanning && self.panStart) {
+                window.scrollTo(
+                    self.panStart.sx - (e.clientX - self.panStart.x),
+                    self.panStart.sy - (e.clientY - self.panStart.y)
+                );
+                return;
+            }
             if (!self.isDrawing && !self.isDraggingSelection) return;
             self._onMouseMove(e);
         });
 
         window.addEventListener('mouseup', function(e) {
+            if (self.isPanning) {
+                self.isPanning = false;
+                self.panStart = null;
+                self.canvas.classList.remove('panning');
+                return;
+            }
             if (!self.isDrawing && !self.isDraggingSelection) return;
             self._onMouseUp(e);
         });
@@ -299,6 +466,8 @@
                 type: this.tool,
                 color: this.color,
                 size: this.strokeSize,
+                dashed: this.dashed,
+                filled: this.filled,
                 x1: pt.x,
                 y1: pt.y,
                 x2: pt.x,
@@ -411,8 +580,7 @@
     AnnotationEditor.prototype._openTextInput = function(pt) {
         var self = this;
         this.pendingTextPos = pt;
-        var fontSizePx = this._fontSizeForStroke(this.strokeSize);
-        var displayFontSize = Math.max(12, Math.round(fontSizePx * this.zoom));
+        var displayFontSize = Math.max(12, Math.round(this.fontSize * this.zoom));
 
         var left = Math.min(Math.round(pt.x * this.zoom), Math.max(0, this.canvas.clientWidth - 160));
         var top = Math.min(Math.round(pt.y * this.zoom), Math.max(0, this.canvas.clientHeight - 40));
@@ -424,6 +592,7 @@
         this.textInput.value = '';
         this.textInput.style.color = this.color;
         this.textInput.style.fontSize = displayFontSize + 'px';
+        this.textInput.style.fontFamily = this.fontFamily;
         window.requestAnimationFrame(function() {
             if (self.pendingTextPos) {
                 self.textInput.focus();
@@ -446,7 +615,10 @@
                 y: pt.y,
                 text: text,
                 color: this.color,
-                size: this.strokeSize
+                size: this.strokeSize,
+                fontSize: this.fontSize,
+                fontFamily: this.fontFamily,
+                textBg: this.textBg
             });
             this.render();
             this._notify();
@@ -518,7 +690,7 @@
                 ann.points[i].x += dx;
                 ann.points[i].y += dy;
             }
-        } else if (ann.type === 'text' || ann.type === 'step') {
+        } else if (ann.type === 'text' || ann.type === 'step' || ann.type === 'image') {
             ann.x += dx;
             ann.y += dy;
         } else {
@@ -546,21 +718,25 @@
             var r = 14 + ann.size * 1.5;
             return { x: ann.x - r - 4, y: ann.y - r - 4, w: (r + 4) * 2, h: (r + 4) * 2 };
         }
+        if (ann.type === 'image') {
+            return { x: ann.x - 4, y: ann.y - 4, w: ann.w + 8, h: ann.h + 8 };
+        }
         if (ann.type === 'text') {
-            var fontSize = this._fontSizeForStroke(ann.size);
+            var fontSize = ann.fontSize || this._fontSizeForStroke(ann.size);
+            var fontFamily = ann.fontFamily || "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
             var lines = ann.text.split('\n');
             this.ctx.save();
-            this.ctx.font = '700 ' + fontSize + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+            this.ctx.font = '700 ' + fontSize + 'px ' + fontFamily;
             var maxW = 0;
             for (var j = 0; j < lines.length; j++) {
                 maxW = Math.max(maxW, this.ctx.measureText(lines[j]).width);
             }
             this.ctx.restore();
             return {
-                x: ann.x - 4,
-                y: ann.y - 4,
-                w: Math.max(24, maxW + 12),
-                h: Math.max(24, lines.length * fontSize * 1.25 + 8)
+                x: ann.x - 8,
+                y: ann.y - 6,
+                w: Math.max(28, maxW + 20),
+                h: Math.max(28, lines.length * fontSize * 1.25 + 14)
             };
         }
         var nr = this._normalizeRect(ann);
@@ -627,6 +803,10 @@
         ctx.lineJoin = 'round';
         ctx.lineWidth = ann.size;
 
+        if (ann.dashed && (ann.type === 'line' || ann.type === 'arrow' || ann.type === 'rect' || ann.type === 'ellipse')) {
+            ctx.setLineDash([Math.max(6, ann.size * 3), Math.max(4, ann.size * 2)]);
+        }
+
         if (ann.type === 'pencil') {
             this._drawPath(ctx, ann.points);
         } else if (ann.type === 'marker') {
@@ -642,6 +822,12 @@
             this._drawArrow(ctx, ann.x1, ann.y1, ann.x2, ann.y2, ann.size);
         } else if (ann.type === 'rect') {
             var r = this._normalizeRect(ann);
+            if (ann.filled) {
+                ctx.save();
+                ctx.globalAlpha = 0.22;
+                ctx.fillRect(r.x, r.y, r.w, r.h);
+                ctx.restore();
+            }
             ctx.strokeRect(r.x, r.y, r.w, r.h);
         } else if (ann.type === 'ellipse') {
             var er = this._normalizeRect(ann);
@@ -653,7 +839,15 @@
                 Math.max(1, er.h / 2),
                 0, 0, Math.PI * 2
             );
+            if (ann.filled) {
+                ctx.save();
+                ctx.globalAlpha = 0.22;
+                ctx.fill();
+                ctx.restore();
+            }
             ctx.stroke();
+        } else if (ann.type === 'image' && ann.img) {
+            ctx.drawImage(ann.img, ann.x, ann.y, ann.w, ann.h);
         } else if (ann.type === 'pixelate') {
             this._drawPixelate(ctx, ann);
         } else if (ann.type === 'text') {
@@ -688,6 +882,7 @@
         ctx.lineTo(lineEndX, lineEndY);
         ctx.stroke();
 
+        ctx.setLineDash([]);
         ctx.beginPath();
         ctx.moveTo(x2, y2);
         ctx.lineTo(
@@ -725,17 +920,39 @@
     };
 
     AnnotationEditor.prototype._drawText = function(ctx, ann) {
-        var fontSize = this._fontSizeForStroke(ann.size);
-        ctx.font = '700 ' + fontSize + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        var fontSize = ann.fontSize || this._fontSizeForStroke(ann.size);
+        var fontFamily = ann.fontFamily || "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+        ctx.font = '700 ' + fontSize + 'px ' + fontFamily;
         ctx.textBaseline = 'top';
         var lines = ann.text.split('\n');
         var lineHeight = fontSize * 1.25;
+
+        if (ann.textBg) {
+            var maxW = 0;
+            for (var k = 0; k < lines.length; k++) {
+                maxW = Math.max(maxW, ctx.measureText(lines[k]).width);
+            }
+            var padX = Math.max(8, Math.round(fontSize * 0.35));
+            var padY = Math.max(5, Math.round(fontSize * 0.2));
+            ctx.save();
+            ctx.fillStyle = 'rgba(24, 24, 27, 0.85)';
+            ctx.beginPath();
+            if (ctx.roundRect) {
+                ctx.roundRect(ann.x - padX, ann.y - padY, maxW + padX * 2, lines.length * lineHeight + padY * 1.5, 6);
+            } else {
+                ctx.rect(ann.x - padX, ann.y - padY, maxW + padX * 2, lines.length * lineHeight + padY * 1.5);
+            }
+            ctx.fill();
+            ctx.restore();
+        }
 
         ctx.lineWidth = Math.max(2, fontSize * 0.14);
         ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)';
         for (var i = 0; i < lines.length; i++) {
             var ly = ann.y + i * lineHeight;
-            ctx.strokeText(lines[i], ann.x, ly);
+            if (!ann.textBg) {
+                ctx.strokeText(lines[i], ann.x, ly);
+            }
             ctx.fillText(lines[i], ann.x, ly);
         }
     };
@@ -876,9 +1093,45 @@
         });
     };
 
+    AnnotationEditor.prototype.exportCropBlob = function() {
+        var self = this;
+        return new Promise(function(resolve, reject) {
+            if (!self.baseSource || !self.cropRect) {
+                reject(new Error('No crop selection'));
+                return;
+            }
+            var r = self._normalizeRect(self.cropRect);
+            var x = Math.max(0, Math.round(r.x));
+            var y = Math.max(0, Math.round(r.y));
+            var w = Math.min(self.baseSource.width - x, Math.round(r.w));
+            var h = Math.min(self.baseSource.height - y, Math.round(r.h));
+            if (w < 2 || h < 2) {
+                reject(new Error('Selection too small'));
+                return;
+            }
+
+            var full = document.createElement('canvas');
+            full.width = self.baseSource.width;
+            full.height = self.baseSource.height;
+            self.render(full.getContext('2d'), false);
+
+            var out = document.createElement('canvas');
+            out.width = w;
+            out.height = h;
+            out.getContext('2d').drawImage(full, x, y, w, h, 0, 0, w, h);
+            out.toBlob(function(blob) {
+                if (blob) resolve(blob);
+                else reject(new Error('Failed to encode PNG'));
+            }, 'image/png');
+        });
+    };
+
     AnnotationEditor.prototype._notify = function() {
         this.onStateChange({
             tool: this.tool,
+            dashed: this.dashed,
+            filled: this.filled,
+            textBg: this.textBg,
             canUndo: this.undoStack.length > 0,
             canRedo: this.redoStack.length > 0,
             hasAnnotations: this.annotations.length > 0,

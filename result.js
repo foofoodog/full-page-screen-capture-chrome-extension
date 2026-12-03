@@ -21,9 +21,65 @@
     var zoom100Btn = document.getElementById('zoom-100');
     var customColorInput = document.getElementById('custom-color');
 
+    var popover = document.getElementById('tool-options-popover');
+    var popoverTitle = document.getElementById('popover-title');
+    var optShapeRow = document.getElementById('opt-shape-row');
+    var optFontRow = document.getElementById('opt-font-row');
+    var optFontSizeRow = document.getElementById('opt-fontsize-row');
+    var optTextBgRow = document.getElementById('opt-textbg-row');
+
+    var dashedBtn = document.getElementById('dashed-btn');
+    var fillBtn = document.getElementById('fill-btn');
+    var fontFamilyEl = document.getElementById('font-family');
+    var fontSizeEl = document.getElementById('font-size');
+    var textBgBtn = document.getElementById('text-bg-btn');
+
     var toolButtons = Array.prototype.slice.call(document.querySelectorAll('.tool-btn[data-tool]'));
     var swatchButtons = Array.prototype.slice.call(document.querySelectorAll('.swatch[data-color]'));
     var sizeButtons = Array.prototype.slice.call(document.querySelectorAll('.size-btn[data-size]'));
+
+    var PREFS_KEY = 'annotatorPrefs';
+    var prefs = {
+        tool: 'arrow',
+        color: '#ff2d55',
+        strokeSize: 4,
+        fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+        fontSize: 24,
+        textBg: false,
+        dashed: false,
+        filled: false
+    };
+
+    function loadPrefs() {
+        return new Promise(function(resolve) {
+            if (window.chrome && chrome.storage && chrome.storage.local) {
+                chrome.storage.local.get(PREFS_KEY, function(res) {
+                    if (res && res[PREFS_KEY]) {
+                        Object.assign(prefs, res[PREFS_KEY]);
+                    }
+                    resolve();
+                });
+            } else {
+                try {
+                    var raw = window.localStorage.getItem(PREFS_KEY);
+                    if (raw) Object.assign(prefs, JSON.parse(raw));
+                } catch (e) {}
+                resolve();
+            }
+        });
+    }
+
+    function savePrefs() {
+        if (window.chrome && chrome.storage && chrome.storage.local) {
+            var data = {};
+            data[PREFS_KEY] = prefs;
+            chrome.storage.local.set(data);
+        } else {
+            try {
+                window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+            } catch (e) {}
+        }
+    }
 
     function showError(msg) {
         workspace.style.display = 'none';
@@ -64,16 +120,25 @@
                 btn.classList.toggle('active', btn.getAttribute('data-tool') === state.tool);
             });
 
+            dashedBtn.classList.toggle('active', Boolean(state.dashed));
+            fillBtn.classList.toggle('active', Boolean(state.filled));
+            textBgBtn.classList.toggle('active', Boolean(state.textBg));
+            textBgBtn.textContent = state.textBg ? 'On' : 'Off';
+
             zoomFitBtn.classList.toggle('active', state.zoomMode === 'fit');
             zoom100Btn.classList.toggle('active', state.zoomMode === 'custom' && Math.abs(state.zoom - 1) < 0.01);
         }
     });
 
     function selectTool(tool) {
+        prefs.tool = tool;
+        savePrefs();
         editor.setTool(tool);
     }
 
     function selectColor(color) {
+        prefs.color = color;
+        savePrefs();
         editor.setColor(color);
         customColorInput.value = color;
         swatchButtons.forEach(function(btn) {
@@ -82,16 +147,108 @@
     }
 
     function selectSize(size) {
+        prefs.strokeSize = size;
+        savePrefs();
         editor.setStrokeSize(size);
         sizeButtons.forEach(function(btn) {
             btn.classList.toggle('active', Number(btn.getAttribute('data-size')) === size);
         });
     }
 
+    var TOOL_NAMES = {
+        line: 'Line Options',
+        arrow: 'Arrow Options',
+        rect: 'Rectangle Options',
+        ellipse: 'Circle / Ellipse Options',
+        text: 'Text Options'
+    };
+
+    function openToolOptions(tool, anchorBtn) {
+        var hasShapeOpts = (tool === 'line' || tool === 'arrow' || tool === 'rect' || tool === 'ellipse');
+        var hasFillOpt = (tool === 'rect' || tool === 'ellipse');
+        var hasTextOpts = (tool === 'text');
+        if (!hasShapeOpts && !hasTextOpts) {
+            closeToolOptions();
+            return;
+        }
+
+        popoverTitle.textContent = TOOL_NAMES[tool] || 'Tool Options';
+        optShapeRow.style.display = hasShapeOpts ? 'flex' : 'none';
+        fillBtn.style.display = hasFillOpt ? 'inline-block' : 'none';
+        optFontRow.style.display = hasTextOpts ? 'flex' : 'none';
+        optFontSizeRow.style.display = hasTextOpts ? 'flex' : 'none';
+        optTextBgRow.style.display = hasTextOpts ? 'flex' : 'none';
+
+        var rect = anchorBtn.getBoundingClientRect();
+        popover.style.display = 'flex';
+        var left = Math.min(rect.left, window.innerWidth - popover.offsetWidth - 12);
+        popover.style.left = Math.max(8, left) + 'px';
+        popover.style.top = (rect.bottom + 6) + 'px';
+    }
+
+    function closeToolOptions() {
+        popover.style.display = 'none';
+    }
+
+    await loadPrefs();
+    selectTool(prefs.tool);
+    selectColor(prefs.color);
+    selectSize(prefs.strokeSize);
+    fontFamilyEl.value = prefs.fontFamily;
+    fontSizeEl.value = String(prefs.fontSize);
+    editor.setFontFamily(prefs.fontFamily);
+    editor.setFontSize(prefs.fontSize);
+    editor.setTextBg(prefs.textBg);
+    editor.setDashed(prefs.dashed);
+    editor.setFilled(prefs.filled);
+
     toolButtons.forEach(function(btn) {
+        var tool = btn.getAttribute('data-tool');
         btn.addEventListener('click', function() {
-            selectTool(btn.getAttribute('data-tool'));
+            closeToolOptions();
+            selectTool(tool);
         });
+        btn.addEventListener('contextmenu', function(e) {
+            e.preventDefault();
+            selectTool(tool);
+            openToolOptions(tool, btn);
+        });
+    });
+
+    document.addEventListener('mousedown', function(e) {
+        if (popover.style.display === 'flex' && !popover.contains(e.target) && !e.target.closest('.tool-btn[data-tool]')) {
+            closeToolOptions();
+        }
+    });
+
+    dashedBtn.addEventListener('click', function() {
+        prefs.dashed = !prefs.dashed;
+        savePrefs();
+        editor.setDashed(prefs.dashed);
+    });
+
+    fillBtn.addEventListener('click', function() {
+        prefs.filled = !prefs.filled;
+        savePrefs();
+        editor.setFilled(prefs.filled);
+    });
+
+    fontFamilyEl.addEventListener('change', function() {
+        prefs.fontFamily = fontFamilyEl.value;
+        savePrefs();
+        editor.setFontFamily(prefs.fontFamily);
+    });
+
+    fontSizeEl.addEventListener('change', function() {
+        prefs.fontSize = Number(fontSizeEl.value);
+        savePrefs();
+        editor.setFontSize(prefs.fontSize);
+    });
+
+    textBgBtn.addEventListener('click', function() {
+        prefs.textBg = !prefs.textBg;
+        savePrefs();
+        editor.setTextBg(prefs.textBg);
     });
 
     swatchButtons.forEach(function(btn) {
@@ -122,6 +279,22 @@
 
     document.getElementById('crop-apply').addEventListener('click', function() { editor.applyCrop(); });
     document.getElementById('crop-cancel').addEventListener('click', function() { editor.cancelCrop(); });
+    document.getElementById('crop-copy').addEventListener('click', async function() {
+        if (!navigator.clipboard || !window.ClipboardItem) {
+            flashCopyLabel('Clipboard unsupported', false);
+            return;
+        }
+        try {
+            var blob = await editor.exportCropBlob();
+            await navigator.clipboard.write([
+                new ClipboardItem({ 'image/png': blob })
+            ]);
+            editor.cancelCrop();
+            flashCopyLabel('Copied!', true);
+        } catch (err) {
+            flashCopyLabel('Copy failed', false);
+        }
+    });
 
     async function copyAnnotatedImage() {
         if (!navigator.clipboard || !window.ClipboardItem) {
@@ -158,6 +331,30 @@
     copyBtn.addEventListener('click', copyAnnotatedImage);
     downloadBtn.addEventListener('click', downloadAnnotatedImage);
 
+    window.addEventListener('paste', function(e) {
+        if (document.activeElement === textInput) return;
+        var items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        for (var i = 0; i < items.length; i++) {
+            if (items[i].type && items[i].type.indexOf('image/') === 0) {
+                var blob = items[i].getAsFile();
+                if (!blob) continue;
+                var url = URL.createObjectURL(blob);
+                var pastedImg = new Image();
+                pastedImg.onload = function() {
+                    editor.addImageOverlay(pastedImg);
+                    URL.revokeObjectURL(url);
+                };
+                pastedImg.onerror = function() {
+                    URL.revokeObjectURL(url);
+                };
+                pastedImg.src = url;
+                e.preventDefault();
+                break;
+            }
+        }
+    });
+
     var SHORTCUT_TOOLS = {
         v: 'select',
         p: 'pencil',
@@ -179,6 +376,10 @@
         var key = e.key.toLowerCase();
         var mod = e.ctrlKey || e.metaKey;
 
+        if (e.key === 'Escape' && popover.style.display === 'flex') {
+            closeToolOptions();
+            return;
+        }
         if (mod && key === 'z') {
             e.preventDefault();
             if (e.shiftKey) editor.redo();
@@ -219,6 +420,7 @@
         }
         if (!mod && !e.altKey && SHORTCUT_TOOLS[key]) {
             e.preventDefault();
+            closeToolOptions();
             selectTool(SHORTCUT_TOOLS[key]);
         }
     });
