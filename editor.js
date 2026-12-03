@@ -39,6 +39,8 @@
         this.isDraggingSelection = false;
         this.pendingTextPos = null;
         this.cropRect = null;
+        this.cropDragMode = null;
+        this.cropDragStart = null;
         this.spaceDown = false;
         this.isPanning = false;
         this.panStart = null;
@@ -79,6 +81,7 @@
         this.tool = tool;
         this.selectedIndex = -1;
         this.canvas.className = 'tool-' + tool;
+        this.canvas.style.cursor = '';
         this.render();
         this._notify();
     };
@@ -395,7 +398,15 @@
                 );
                 return;
             }
-            if (!self.isDrawing && !self.isDraggingSelection) return;
+            if (!self.isDrawing && !self.isDraggingSelection) {
+                if (self.tool === 'crop' && self.cropRect && self.baseSource && !self.spaceDown) {
+                    var hit = self._hitTestCrop(self._getImagePoint(e));
+                    self.canvas.style.cursor = hit ? hit.cursor : '';
+                } else if (self.canvas.style.cursor) {
+                    self.canvas.style.cursor = '';
+                }
+                return;
+            }
             self._onMouseMove(e);
         });
 
@@ -476,8 +487,26 @@
         this.isDrawing = true;
 
         if (this.tool === 'crop') {
-            this.cropRect = { x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
-            this.cropBar.style.display = 'none';
+            var cropHit = this.cropRect ? this._hitTestCrop(pt) : null;
+            if (cropHit) {
+                var normCr = this._normalizeRect(this.cropRect);
+                this.cropRect = {
+                    x1: normCr.x,
+                    y1: normCr.y,
+                    x2: normCr.x + normCr.w,
+                    y2: normCr.y + normCr.h
+                };
+                this.cropDragMode = cropHit.mode;
+                this.cropDragStart = {
+                    pt: pt,
+                    rect: Object.assign({}, this.cropRect)
+                };
+            } else {
+                this.cropDragMode = 'new';
+                this.cropDragStart = null;
+                this.cropRect = { x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
+                this.cropBar.style.display = 'none';
+            }
             this.render();
             return;
         }
@@ -521,8 +550,30 @@
         if (!this.isDrawing) return;
 
         if (this.tool === 'crop' && this.cropRect) {
-            this.cropRect.x2 = Math.max(0, Math.min(this.baseSource.width, pt.x));
-            this.cropRect.y2 = Math.max(0, Math.min(this.baseSource.height, pt.y));
+            var cx = Math.max(0, Math.min(this.baseSource.width, pt.x));
+            var cy = Math.max(0, Math.min(this.baseSource.height, pt.y));
+            var mode = this.cropDragMode || 'new';
+            if (mode === 'new') {
+                this.cropRect.x2 = cx;
+                this.cropRect.y2 = cy;
+            } else if (mode === 'move' && this.cropDragStart) {
+                var sr = this.cropDragStart.rect;
+                var rw = sr.x2 - sr.x1;
+                var rh = sr.y2 - sr.y1;
+                var dx = pt.x - this.cropDragStart.pt.x;
+                var dy = pt.y - this.cropDragStart.pt.y;
+                var nx1 = Math.max(0, Math.min(this.baseSource.width - rw, sr.x1 + dx));
+                var ny1 = Math.max(0, Math.min(this.baseSource.height - rh, sr.y1 + dy));
+                this.cropRect.x1 = nx1;
+                this.cropRect.y1 = ny1;
+                this.cropRect.x2 = nx1 + rw;
+                this.cropRect.y2 = ny1 + rh;
+            } else {
+                if (mode.indexOf('w') !== -1) this.cropRect.x1 = cx;
+                if (mode.indexOf('e') !== -1) this.cropRect.x2 = cx;
+                if (mode.indexOf('n') !== -1) this.cropRect.y1 = cy;
+                if (mode.indexOf('s') !== -1) this.cropRect.y2 = cy;
+            }
             this.render();
             return;
         }
@@ -922,6 +973,38 @@
         return -1;
     };
 
+    AnnotationEditor.prototype._getCropHandles = function(cr) {
+        var mx = cr.x + cr.w / 2;
+        var my = cr.y + cr.h / 2;
+        return [
+            { id: 'nw', x: cr.x, y: cr.y, cursor: 'nwse-resize' },
+            { id: 'n',  x: mx,   y: cr.y, cursor: 'ns-resize' },
+            { id: 'ne', x: cr.x + cr.w, y: cr.y, cursor: 'nesw-resize' },
+            { id: 'e',  x: cr.x + cr.w, y: my,   cursor: 'ew-resize' },
+            { id: 'se', x: cr.x + cr.w, y: cr.y + cr.h, cursor: 'nwse-resize' },
+            { id: 's',  x: mx,   y: cr.y + cr.h, cursor: 'ns-resize' },
+            { id: 'sw', x: cr.x, y: cr.y + cr.h, cursor: 'nesw-resize' },
+            { id: 'w',  x: cr.x, y: my,   cursor: 'ew-resize' }
+        ];
+    };
+
+    AnnotationEditor.prototype._hitTestCrop = function(pt) {
+        if (!this.cropRect) return null;
+        var cr = this._normalizeRect(this.cropRect);
+        var tol = 10 / (this.zoom || 1);
+        var handles = this._getCropHandles(cr);
+        for (var i = 0; i < handles.length; i++) {
+            var h = handles[i];
+            if (Math.abs(pt.x - h.x) <= tol && Math.abs(pt.y - h.y) <= tol) {
+                return { mode: h.id, cursor: h.cursor };
+            }
+        }
+        if (pt.x >= cr.x && pt.x <= cr.x + cr.w && pt.y >= cr.y && pt.y <= cr.y + cr.h) {
+            return { mode: 'move', cursor: 'move' };
+        }
+        return null;
+    };
+
     AnnotationEditor.prototype.render = function(targetCtx, includeOverlays) {
         if (!this.baseSource) return;
         var ctx = targetCtx || this.ctx;
@@ -960,6 +1043,18 @@
             ctx.strokeStyle = '#8b5cf6';
             ctx.lineWidth = Math.max(2, 2 / this.zoom);
             ctx.strokeRect(cr.x, cr.y, cr.w, cr.h);
+
+            var handleSize = Math.max(6, 8 / this.zoom);
+            var half = handleSize / 2;
+            var handles = this._getCropHandles(cr);
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#7c3aed';
+            ctx.lineWidth = Math.max(1.5, 1.5 / this.zoom);
+            for (var hi = 0; hi < handles.length; hi++) {
+                var hh = handles[hi];
+                ctx.fillRect(hh.x - half, hh.y - half, handleSize, handleSize);
+                ctx.strokeRect(hh.x - half, hh.y - half, handleSize, handleSize);
+            }
             ctx.restore();
         }
     };
