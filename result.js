@@ -310,6 +310,7 @@
     zoom100Btn.addEventListener('click', function() { editor.setZoomMode('custom', 1); });
 
     document.getElementById('crop-apply').addEventListener('click', function() { editor.applyCrop(); });
+    document.getElementById('crop-delete').addEventListener('click', function() { editor.deleteCropSelection(); });
     document.getElementById('crop-cancel').addEventListener('click', function() { editor.cancelCrop(); });
     document.getElementById('crop-copy').addEventListener('click', async function() {
         if (!navigator.clipboard || !window.ClipboardItem) {
@@ -399,7 +400,8 @@
         b: 'pixelate',
         n: 'step',
         u: 'ruler',
-        x: 'crop'
+        x: 'crop',
+        f: 'bucket'
     };
 
     window.addEventListener('keydown', function(e) {
@@ -434,7 +436,10 @@
             return;
         }
         if (e.key === 'Delete' || e.key === 'Backspace') {
-            if (editor.selectedIndex >= 0) {
+            if (editor.cropRect) {
+                e.preventDefault();
+                editor.deleteCropSelection();
+            } else if (editor.selectedIndex >= 0) {
                 e.preventDefault();
                 editor.deleteSelected();
             }

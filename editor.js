@@ -462,6 +462,11 @@
             return;
         }
 
+        if (this.tool === 'bucket') {
+            this.bucketFill(pt.x, pt.y);
+            return;
+        }
+
         this.isDrawing = true;
 
         if (this.tool === 'crop') {
@@ -685,6 +690,141 @@
         this.cropRect = null;
         this.cropBar.style.display = 'none';
         this.render();
+    };
+
+    AnnotationEditor.prototype.deleteCropSelection = function() {
+        if (!this.cropRect || !this.baseSource) return;
+        var r = this._normalizeRect(this.cropRect);
+        var x = Math.max(0, Math.round(r.x));
+        var y = Math.max(0, Math.round(r.y));
+        var w = Math.min(this.baseSource.width - x, Math.round(r.w));
+        var h = Math.min(this.baseSource.height - y, Math.round(r.h));
+        if (w < 2 || h < 2) {
+            this.cancelCrop();
+            return;
+        }
+
+        this._pushUndo();
+
+        var clearedBase = document.createElement('canvas');
+        clearedBase.width = this.baseSource.width;
+        clearedBase.height = this.baseSource.height;
+        var bctx = clearedBase.getContext('2d');
+        bctx.drawImage(this.baseSource, 0, 0);
+        bctx.clearRect(x, y, w, h);
+
+        this.baseSource = clearedBase;
+        this.cropRect = null;
+        this.cropBar.style.display = 'none';
+        this.render();
+        this._notify();
+    };
+
+    AnnotationEditor.prototype.bucketFill = function(startX, startY) {
+        if (!this.baseSource) return;
+        var w = this.baseSource.width;
+        var h = this.baseSource.height;
+        var sx = Math.max(0, Math.min(w - 1, Math.round(startX)));
+        var sy = Math.max(0, Math.min(h - 1, Math.round(startY)));
+
+        var hex = (this.color || '#000000').replace('#', '');
+        if (hex.length === 3) {
+            hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+        }
+        var fillR = parseInt(hex.slice(0, 2), 16) || 0;
+        var fillG = parseInt(hex.slice(2, 4), 16) || 0;
+        var fillB = parseInt(hex.slice(4, 6), 16) || 0;
+        var fillA = 255;
+
+        var filledBase = document.createElement('canvas');
+        filledBase.width = w;
+        filledBase.height = h;
+        var fctx = filledBase.getContext('2d');
+        fctx.drawImage(this.baseSource, 0, 0);
+
+        var imgData = fctx.getImageData(0, 0, w, h);
+        var data = imgData.data;
+        var startIdx = (sy * w + sx) * 4;
+        var sr = data[startIdx];
+        var sg = data[startIdx + 1];
+        var sb = data[startIdx + 2];
+        var sa = data[startIdx + 3];
+
+        if (sa === fillA && sr === fillR && sg === fillG && sb === fillB) {
+            return;
+        }
+
+        var tol = 28;
+        var visited = new Uint8Array(w * h);
+
+        function matches(pIdx) {
+            var o = pIdx * 4;
+            if (sa === 0) {
+                return data[o + 3] <= tol;
+            }
+            return (
+                Math.abs(data[o] - sr) <= tol &&
+                Math.abs(data[o + 1] - sg) <= tol &&
+                Math.abs(data[o + 2] - sb) <= tol &&
+                Math.abs(data[o + 3] - sa) <= tol
+            );
+        }
+
+        var stack = [sx, sy];
+        while (stack.length) {
+            var y = stack.pop();
+            var x = stack.pop();
+            var idx = y * w + x;
+            if (visited[idx] || !matches(idx)) continue;
+
+            var left = x;
+            while (left > 0 && !visited[y * w + (left - 1)] && matches(y * w + (left - 1))) {
+                left--;
+            }
+            var right = x;
+            while (right < w - 1 && !visited[y * w + (right + 1)] && matches(y * w + (right + 1))) {
+                right++;
+            }
+
+            var spanAbove = false;
+            var spanBelow = false;
+            for (var cx = left; cx <= right; cx++) {
+                var cIdx = y * w + cx;
+                visited[cIdx] = 1;
+                var o = cIdx * 4;
+                data[o] = fillR;
+                data[o + 1] = fillG;
+                data[o + 2] = fillB;
+                data[o + 3] = fillA;
+
+                if (y > 0) {
+                    var upIdx = (y - 1) * w + cx;
+                    var upMatch = !visited[upIdx] && matches(upIdx);
+                    if (!spanAbove && upMatch) {
+                        stack.push(cx, y - 1);
+                        spanAbove = true;
+                    } else if (spanAbove && !upMatch) {
+                        spanAbove = false;
+                    }
+                }
+                if (y < h - 1) {
+                    var dnIdx = (y + 1) * w + cx;
+                    var dnMatch = !visited[dnIdx] && matches(dnIdx);
+                    if (!spanBelow && dnMatch) {
+                        stack.push(cx, y + 1);
+                        spanBelow = true;
+                    } else if (spanBelow && !dnMatch) {
+                        spanBelow = false;
+                    }
+                }
+            }
+        }
+
+        this._pushUndo();
+        fctx.putImageData(imgData, 0, 0);
+        this.baseSource = filledBase;
+        this.render();
+        this._notify();
     };
 
     AnnotationEditor.prototype._fontSizeForStroke = function(size) {
