@@ -1128,6 +1128,10 @@
 
     AnnotationEditor.prototype.cutCropToElement = function() {
         if (!this.cropRect || !this.baseSource) return;
+        if (this.cropTargetIndex >= 0 && this.annotations[this.cropTargetIndex] && this.annotations[this.cropTargetIndex].type === 'image') {
+            this.applyCrop();
+            return;
+        }
         var r = this._normalizeRect(this.cropRect);
         var x = Math.max(0, Math.round(r.x));
         var y = Math.max(0, Math.round(r.y));
