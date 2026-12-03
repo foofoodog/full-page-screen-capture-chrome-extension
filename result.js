@@ -2,6 +2,8 @@
     var params = new URLSearchParams(window.location.search);
     var filename = params.get('file');
     var autoCopied = params.get('copied') === '1';
+    var captureScale = parseFloat(params.get('scale')) || 1;
+    var captureDpr = parseFloat(params.get('dpr')) || (window.devicePixelRatio || 1);
 
     var filenameEl = document.getElementById('filename');
     var copyBtn = document.getElementById('copy');
@@ -125,6 +127,8 @@
         textOverlay: textOverlay,
         textInput: textInput,
         cropBar: cropBar,
+        captureScale: captureScale,
+        captureDpr: captureDpr,
         onStateChange: function(state) {
             undoBtn.disabled = !state.canUndo;
             redoBtn.disabled = !state.canRedo;

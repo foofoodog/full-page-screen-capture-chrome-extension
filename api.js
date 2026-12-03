@@ -66,12 +66,12 @@ window.CaptureAPI = (function() {
                     // given device mode emulation or zooming, we may end up with
                     // a different sized image than expected, so let's adjust to
                     // match it!
+                    var dprScale = data.windowWidth ? (image.width / data.windowWidth) : 1;
                     if (data.windowWidth !== image.width) {
-                        var scale = image.width / data.windowWidth;
-                        data.x *= scale;
-                        data.y *= scale;
-                        data.totalWidth *= scale;
-                        data.totalHeight *= scale;
+                        data.x *= dprScale;
+                        data.y *= dprScale;
+                        data.totalWidth *= dprScale;
+                        data.totalHeight *= dprScale;
                     }
 
                     // lazy initialization of screenshot canvases (since we need to wait
@@ -81,6 +81,7 @@ window.CaptureAPI = (function() {
                             screenshots,
                             _initScreenshots(data.totalWidth, data.totalHeight)
                         );
+                        screenshots[0].dpr = dprScale;
                         if (screenshots.length > 1 && splitnotifier) {
                             splitnotifier(screenshots.length);
                         }
@@ -176,7 +177,15 @@ window.CaptureAPI = (function() {
                     else reject(new Error('Failed to encode screenshot PNG'));
                 }, 'image/png');
             });
-        }));
+        })).then(function(blobs) {
+            if (screenshots[0]) {
+                blobs.captureMeta = {
+                    scale: screenshots[0].scale || 1,
+                    dpr: screenshots[0].dpr || 1
+                };
+            }
+            return blobs;
+        });
     }
 
 

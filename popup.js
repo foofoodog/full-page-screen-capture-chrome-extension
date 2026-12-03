@@ -74,6 +74,17 @@ async function handleBlobs(blobs, filename, options) {
         copied = await copyBlobToClipboard(blobs[0]);
     }
 
+    function buildResultSuffix(isCopied) {
+        var suffix = isCopied ? '&copied=1' : '';
+        if (blobs.captureMeta) {
+            suffix += '&dpr=' + encodeURIComponent((blobs.captureMeta.dpr || 1).toFixed(4));
+            if (blobs.captureMeta.scale && blobs.captureMeta.scale !== 1) {
+                suffix += '&scale=' + encodeURIComponent(blobs.captureMeta.scale.toFixed(6));
+            }
+        }
+        return suffix;
+    }
+
     if (options.skipResultTab && copied) {
         hide('loading');
         show('copied');
@@ -85,7 +96,7 @@ async function handleBlobs(blobs, filename, options) {
                         show('uh-oh');
                         return;
                     }
-                    _displayCapture([filenames[0] + '&copied=1']);
+                    _displayCapture([filenames[0] + buildResultSuffix(true)]);
                 }, errorHandler);
             };
         }
@@ -97,9 +108,7 @@ async function handleBlobs(blobs, filename, options) {
             show('uh-oh');
             return;
         }
-        if (copied) {
-            filenames = [filenames[0] + '&copied=1'];
-        }
+        filenames = [filenames[0] + buildResultSuffix(copied)];
         _displayCapture(filenames);
     }, errorHandler);
 }

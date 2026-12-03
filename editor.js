@@ -9,6 +9,8 @@
         this.textInput = options.textInput;
         this.cropBar = options.cropBar;
         this.onStateChange = options.onStateChange || function() {};
+        this.captureScale = options.captureScale || 1;
+        this.captureDpr = options.captureDpr || (window.devicePixelRatio || 1);
 
         this.baseSource = null;
         this.annotations = [];
@@ -1001,8 +1003,10 @@
         var nx = -uy;
         var ny = ux;
 
-        var dpr = window.devicePixelRatio || 1;
-        var pxPerInch = 96 * dpr;
+        var dpr = this.captureDpr || (window.devicePixelRatio || 1);
+        var scale = this.captureScale || 1;
+        var imgPerCss = dpr * scale;
+        var pxPerInch = 96 * imgPerCss;
         var pxPerMm = pxPerInch / 25.4;
         var unit = ann.unit || 'in-mm';
 
@@ -1028,11 +1032,11 @@
         var label;
 
         if (unit === 'px-pt') {
-            var cssPx = distPx / dpr;
+            var cssPx = distPx / imgPerCss;
             var pts = cssPx * 72 / 96;
 
             // 10px ticks on +normal side
-            var pxStep = 10 * dpr;
+            var pxStep = 10 * imgPerCss;
             var pxCount = Math.floor(distPx / pxStep);
             ctx.beginPath();
             for (var p = 1; p <= pxCount; p++) {
@@ -1046,7 +1050,7 @@
             ctx.stroke();
 
             // 10pt ticks on -normal side
-            var ptStep = (10 * 96 / 72) * dpr;
+            var ptStep = (10 * 96 / 72) * imgPerCss;
             var ptCount = Math.floor(distPx / ptStep);
             ctx.beginPath();
             for (var t = 1; t <= ptCount; t++) {
