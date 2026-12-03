@@ -120,7 +120,7 @@
         if (preselectCrop) {
             this.cropTargetIndex = preselectTarget;
             this.cropRect = preselectCrop;
-            this.cropBar.style.display = 'flex';
+            this._showCropBar();
         }
 
         this.render();
@@ -928,7 +928,7 @@
             if (this.cropRect) {
                 var norm = this._normalizeRect(this.cropRect);
                 if (norm.w >= 10 && norm.h >= 10) {
-                    this.cropBar.style.display = 'flex';
+                    this._showCropBar();
                 } else {
                     this.cropRect = null;
                 }
@@ -1083,6 +1083,16 @@
         this.setZoomMode(this.zoomMode, this.zoom);
         this.render();
         this._notify();
+    };
+
+    AnnotationEditor.prototype._showCropBar = function() {
+        var isEl = this.cropTargetIndex >= 0;
+        this.cropBar.classList.toggle('element-crop', isEl);
+        var labelEl = this.cropBar.querySelector('#crop-bar-label');
+        if (labelEl) {
+            labelEl.textContent = isEl ? 'Element:' : 'Selection:';
+        }
+        this.cropBar.style.display = 'flex';
     };
 
     AnnotationEditor.prototype.cancelCrop = function() {

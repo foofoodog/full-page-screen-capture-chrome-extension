@@ -458,26 +458,42 @@ main {
   z-index: 120;
   display: none;
   align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
+  gap: 6px;
+  max-width: calc(100vw - 24px);
+  padding: 7px 12px;
   background: #232329;
   border: 1px solid #3f3f4a;
   border-radius: 8px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+#crop-bar::-webkit-scrollbar {
+  display: none;
 }
 
 #crop-bar span {
-  color: #d4d4d8;
+  color: #a1a1aa;
   font-size: 12px;
-  margin-right: 4px;
+  margin-right: 2px;
+}
+
+#crop-bar.element-crop #crop-cut,
+#crop-bar.element-crop #crop-float,
+#crop-bar.element-crop #crop-delete {
+  display: none;
 }
 
 .crop-action {
-  padding: 5px 12px;
+  padding: 5px 10px;
   border: none;
   border-radius: 4px;
   font: inherit;
+  font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 
