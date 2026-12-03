@@ -12,14 +12,11 @@ Use this reference when filling out the Chrome Web Store Developer Dashboard.
 
 ## Detailed Description
 
-Capture full-page or visible-tab screenshots and mark them up immediately in a built-in, local-only annotation editor—no accounts, ads, watermarks, or external servers.
+Capture full-page or visible-tab screenshots and mark them up immediately in a built-in annotation editor. Everything runs locally in your browser without accounts, ads, or external servers.
 
-Features:
-- Full-page capture (Alt+Shift+P) with automatic 100% zoom normalization and single-image downscaling for ultra-tall pages.
-- Instant visible-tab capture (Alt+Shift+V) straight into the editor.
-- Annotation tools: Arrow, Rectangle, Circle/Ellipse, Line, Pencil, Highlighter/Marker, Text (font, size, background pill), Pixelate/Blur, Step Counter, Ruler (in/mm and px/pt), Bucket Fill, Eraser, and Crop/Cut/Float.
-- Multi-selection (Shift+Click / marquee), resize handles (Shift for ratio, Alt for grid snap), Group/Ungroup, z-order, arrow-key nudging, alignment grid, and smart alignment guides.
-- One-click or Ctrl+C clipboard copy and Ctrl+S PNG download for full images or selected elements.
+You can capture an entire scrolled webpage with Alt+Shift+P or grab only the visible viewport with Alt+Shift+V. Browser zoom is normalized to 100% during capture and restored afterward, and very tall pages are scaled to fit cleanly into a single image.
+
+Inside the editor, you can draw directional arrows and shapes, highlight text, add numbered callouts and text labels, pixelate sensitive details, and measure distances on screen. You can also crop or cut out regions, move and resize elements with an optional alignment grid, and copy the finished PNG straight to your clipboard or download it to disk.
 
 ## Single Purpose Description
 
