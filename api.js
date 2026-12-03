@@ -98,10 +98,12 @@ window.CaptureAPI = (function() {
                         if (s === 1) {
                             screenshot.ctx.drawImage(
                                 image,
-                                data.x - screenshot.left,
-                                data.y - screenshot.top
+                                Math.round(data.x - screenshot.left),
+                                Math.round(data.y - screenshot.top)
                             );
                         } else {
+                            screenshot.ctx.imageSmoothingEnabled = true;
+                            screenshot.ctx.imageSmoothingQuality = 'high';
                             screenshot.ctx.drawImage(
                                 image,
                                 (data.x - screenshot.left) * s,
