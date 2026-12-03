@@ -126,6 +126,7 @@
             textBgBtn.textContent = state.textBg ? 'On' : 'Off';
 
             zoomFitBtn.classList.toggle('active', state.zoomMode === 'fit');
+            zoom100Btn.textContent = Math.round(state.zoom * 100) + '%';
             zoom100Btn.classList.toggle('active', state.zoomMode === 'custom' && Math.abs(state.zoom - 1) < 0.01);
         }
     });

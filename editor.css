@@ -219,6 +219,11 @@ header::-webkit-scrollbar {
   color: #fff;
 }
 
+#zoom-100 {
+  min-width: 40px;
+  text-align: center;
+}
+
 .toolbar-select {
   height: 26px;
   padding: 0 6px;
