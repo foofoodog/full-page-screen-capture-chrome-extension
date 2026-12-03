@@ -4,7 +4,7 @@ A Manifest V3 Chrome extension for capturing full-page screenshots and annotatin
 
 ## Features
 
-- **Full-Page & Visible-Tab Capture**: Temporarily sets browser zoom to 100% during capture (restoring your original zoom afterward) and stitches the entire webpage into a full-resolution PNG (`Alt+Shift+P` or click the extension icon). Click **Visible Tab Only** in the popup to skip scrolling and grab only the current viewport. Extremely tall pages that exceed Chrome's canvas limits are proportionally downscaled to stay in a single image.
+- **Full-Page & Visible-Tab Capture**: Temporarily sets browser zoom to 100% during capture (restoring your original zoom afterward) and stitches the entire webpage into a full-resolution PNG (`Alt+Shift+P` or click the extension icon). Press `Alt+Shift+V` (or click **Visible Tab Only** in the popup) to skip scrolling and grab only the current viewport. Extremely tall pages that exceed Chrome's canvas limits are proportionally downscaled to stay in a single image.
 - **Built-In Annotation Editor**: Opens directly after capture so you can mark up screenshots without leaving the browser.
 - **Annotation Tools**:
   - **Arrow (`A`)**: Directional arrows with filled arrowheads (hold `Shift` to snap to 45-degree angles; right-click for dashed style).

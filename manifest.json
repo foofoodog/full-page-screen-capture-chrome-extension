@@ -7,11 +7,20 @@
     "default_icon": "icon-999.png",
     "default_popup": "popup.html"
   },
+  "background": {
+    "service_worker": "background.js"
+  },
   "commands": {
     "_execute_action": {
       "suggested_key": {
         "default": "Alt+Shift+P"
       }
+    },
+    "capture_visible": {
+      "suggested_key": {
+        "default": "Alt+Shift+V"
+      },
+      "description": "Capture visible tab only"
     }
   },
   "permissions": [ "activeTab", "scripting", "storage", "unlimitedStorage", "clipboardWrite" ],
