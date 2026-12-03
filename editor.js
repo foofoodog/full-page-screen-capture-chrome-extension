@@ -898,6 +898,8 @@
             var resized = this._cloneAnnotations([orig])[0];
             var m = rt.mode;
 
+            var gs = this.gridSize >= 2 ? this.gridSize : 20;
+
             if (orig.type === 'line' || orig.type === 'arrow' || orig.type === 'ruler') {
                 var anchorX = m === 'p1' ? orig.x2 : orig.x1;
                 var anchorY = m === 'p1' ? orig.y2 : orig.y1;
@@ -906,39 +908,63 @@
                 if (e.shiftKey) {
                     var ang = Math.round(Math.atan2(ny - anchorY, nx - anchorX) / (Math.PI / 4)) * (Math.PI / 4);
                     var rlen = Math.hypot(nx - anchorX, ny - anchorY);
+                    if (e.altKey) {
+                        rlen = Math.max(gs, Math.round(rlen / gs) * gs);
+                    }
                     nx = anchorX + Math.cos(ang) * rlen;
                     ny = anchorY + Math.sin(ang) * rlen;
+                } else if (e.altKey) {
+                    nx = Math.round(nx / gs) * gs;
+                    ny = Math.round(ny / gs) * gs;
                 }
                 if (m === 'p1') { resized.x1 = nx; resized.y1 = ny; }
                 else { resized.x2 = nx; resized.y2 = ny; }
-            } else if (orig.type === 'image') {
-                var x1 = orig.x, y1 = orig.y, x2 = orig.x + orig.w, y2 = orig.y + orig.h;
-                if (m.indexOf('w') !== -1) x1 = Math.min(x2 - 8, pt.x);
-                if (m.indexOf('e') !== -1) x2 = Math.max(x1 + 8, pt.x);
-                if (m.indexOf('n') !== -1) y1 = Math.min(y2 - 8, pt.y);
-                if (m.indexOf('s') !== -1) y2 = Math.max(y1 + 8, pt.y);
+            } else {
+                var baseRect = orig.type === 'image'
+                    ? { x: orig.x, y: orig.y, w: orig.w, h: orig.h }
+                    : this._normalizeRect(orig);
+                var x1 = baseRect.x, y1 = baseRect.y;
+                var x2 = baseRect.x + baseRect.w, y2 = baseRect.y + baseRect.h;
+
+                if (m.indexOf('w') !== -1) x1 = Math.min(x2 - 4, pt.x);
+                if (m.indexOf('e') !== -1) x2 = Math.max(x1 + 4, pt.x);
+                if (m.indexOf('n') !== -1) y1 = Math.min(y2 - 4, pt.y);
+                if (m.indexOf('s') !== -1) y2 = Math.max(y1 + 4, pt.y);
+
                 var nw = x2 - x1;
                 var nh = y2 - y1;
-                if (e.shiftKey && orig.w > 0 && orig.h > 0) {
-                    var ratio = orig.w / orig.h;
-                    if (m === 'n' || m === 's') nw = nh * ratio;
-                    else if (m === 'e' || m === 'w') nh = nw / ratio;
-                    else {
+
+                if (e.altKey) {
+                    if (m.indexOf('w') !== -1 || m.indexOf('e') !== -1) {
+                        nw = Math.max(gs, Math.round(nw / gs) * gs);
+                    }
+                    if (m.indexOf('n') !== -1 || m.indexOf('s') !== -1) {
+                        nh = Math.max(gs, Math.round(nh / gs) * gs);
+                    }
+                }
+
+                if (e.shiftKey && baseRect.w > 0 && baseRect.h > 0) {
+                    var ratio = baseRect.w / baseRect.h;
+                    if (m === 'n' || m === 's') {
+                        nw = nh * ratio;
+                    } else if (m === 'e' || m === 'w') {
+                        nh = nw / ratio;
+                    } else {
                         if (nw / nh > ratio) nh = nw / ratio;
                         else nw = nh * ratio;
                     }
-                    if (m.indexOf('w') !== -1) x1 = x2 - nw;
-                    if (m.indexOf('n') !== -1) y1 = y2 - nh;
                 }
-                resized.x = x1; resized.y = y1; resized.w = nw; resized.h = nh;
-            } else {
-                var nr = this._normalizeRect(orig);
-                var rx1 = nr.x, ry1 = nr.y, rx2 = nr.x + nr.w, ry2 = nr.y + nr.h;
-                if (m.indexOf('w') !== -1) rx1 = pt.x;
-                if (m.indexOf('e') !== -1) rx2 = pt.x;
-                if (m.indexOf('n') !== -1) ry1 = pt.y;
-                if (m.indexOf('s') !== -1) ry2 = pt.y;
-                resized.x1 = rx1; resized.y1 = ry1; resized.x2 = rx2; resized.y2 = ry2;
+
+                if (m.indexOf('w') !== -1) x1 = x2 - nw;
+                else x2 = x1 + nw;
+                if (m.indexOf('n') !== -1) y1 = y2 - nh;
+                else y2 = y1 + nh;
+
+                if (orig.type === 'image') {
+                    resized.x = x1; resized.y = y1; resized.w = nw; resized.h = nh;
+                } else {
+                    resized.x1 = x1; resized.y1 = y1; resized.x2 = x2; resized.y2 = y2;
+                }
             }
 
             this.annotations[rt.index] = resized;
