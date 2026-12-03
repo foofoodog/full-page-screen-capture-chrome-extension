@@ -12,6 +12,18 @@
     var textOverlay = document.getElementById('text-overlay');
     var textInput = document.getElementById('text-input');
     var cropBar = document.getElementById('crop-bar');
+    var hintBar = document.getElementById('hint-bar');
+
+    if (hintBar && window.chrome && chrome.storage && chrome.storage.sync) {
+        chrome.storage.sync.get({ showHintBar: true }, function(opts) {
+            hintBar.style.display = opts.showHintBar ? 'block' : 'none';
+        });
+        chrome.storage.onChanged.addListener(function(changes, area) {
+            if (area === 'sync' && changes.showHintBar) {
+                hintBar.style.display = changes.showHintBar.newValue ? 'block' : 'none';
+            }
+        });
+    }
 
     var undoBtn = document.getElementById('undo-btn');
     var redoBtn = document.getElementById('redo-btn');
