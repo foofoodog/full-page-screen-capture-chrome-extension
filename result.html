@@ -205,6 +205,50 @@
       </div>
     </div>
 
+    <div id="options-modal" role="dialog" aria-label="Extension options">
+      <div id="options-header">
+        <span>Options</span>
+        <button id="options-close" type="button" title="Close (Esc)">&times;</button>
+      </div>
+      <div id="options-body">
+        <label class="opt-item">
+          <input type="checkbox" id="opt-autoCopy">
+          <span>
+            <strong>Auto-copy screenshot to clipboard</strong>
+            <small>Copies single-image captures to your clipboard automatically.</small>
+          </span>
+        </label>
+        <label class="opt-item">
+          <input type="checkbox" id="opt-openResultTab">
+          <span>
+            <strong>Open download/copy page</strong>
+            <small>Opens the annotation editor after capture. Uncheck to stay on the tab when auto-copy succeeds.</small>
+          </span>
+        </label>
+        <div class="opt-item opt-inline">
+          <label for="opt-gridSize">
+            <strong>Grid spacing (px)</strong>
+            <small>Distance between grid lines and snap increments.</small>
+          </label>
+          <input type="number" id="opt-gridSize" min="4" max="200" step="2" value="20">
+        </div>
+        <label class="opt-item">
+          <input type="checkbox" id="opt-snapToGrid">
+          <span>
+            <strong>Snap moved elements to grid</strong>
+            <small>Snaps annotations to grid spacing when dragging with Select (V).</small>
+          </span>
+        </label>
+        <label class="opt-item">
+          <input type="checkbox" id="opt-showAlignGuides">
+          <span>
+            <strong>Show alignment hints</strong>
+            <small>Displays guide lines when a moved element aligns with other elements.</small>
+          </span>
+        </label>
+      </div>
+    </div>
+
     <div id="tool-options-popover" role="dialog" aria-label="Tool options">
       <div class="popover-title" id="popover-title">Tool Options</div>
       <div class="popover-row" id="opt-shape-row">

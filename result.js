@@ -55,6 +55,14 @@
     var helpModal = document.getElementById('help-modal');
     var helpHeader = document.getElementById('help-header');
     var helpClose = document.getElementById('help-close');
+    var optionsModal = document.getElementById('options-modal');
+    var optionsHeader = document.getElementById('options-header');
+    var optionsClose = document.getElementById('options-close');
+    var optAutoCopyEl = document.getElementById('opt-autoCopy');
+    var optOpenResultTabEl = document.getElementById('opt-openResultTab');
+    var optGridSizeEl = document.getElementById('opt-gridSize');
+    var optSnapToGridEl = document.getElementById('opt-snapToGrid');
+    var optShowAlignGuidesEl = document.getElementById('opt-showAlignGuides');
     var zoomFitBtn = document.getElementById('zoom-fit');
     var zoom100Btn = document.getElementById('zoom-100');
     var customColorInput = document.getElementById('custom-color');
@@ -364,26 +372,27 @@
         helpBtn.classList.toggle('active', open);
     }
 
+    function toggleOptions(force) {
+        var open = typeof force === 'boolean' ? force : optionsModal.style.display !== 'flex';
+        optionsModal.style.display = open ? 'flex' : 'none';
+        optionsBtn.classList.toggle('active', open);
+    }
+
     helpBtn.addEventListener('click', function() { toggleHelp(); });
     helpClose.addEventListener('click', function() { toggleHelp(false); });
-    optionsBtn.addEventListener('click', function() {
-        if (window.chrome && chrome.runtime && chrome.runtime.openOptionsPage) {
-            chrome.runtime.openOptionsPage();
-        } else {
-            window.open('options.html', '_blank');
-        }
-    });
+    optionsBtn.addEventListener('click', function() { toggleOptions(); });
+    optionsClose.addEventListener('click', function() { toggleOptions(false); });
 
-    (function makeHelpDraggable() {
+    function makeModalDraggable(modal, header, closeEl) {
         var dragging = false;
         var startX = 0, startY = 0, origLeft = 0, origTop = 0;
-        helpHeader.addEventListener('mousedown', function(e) {
-            if (e.target === helpClose) return;
+        header.addEventListener('mousedown', function(e) {
+            if (e.target === closeEl) return;
             e.preventDefault();
-            var rect = helpModal.getBoundingClientRect();
-            helpModal.style.left = rect.left + 'px';
-            helpModal.style.top = rect.top + 'px';
-            helpModal.style.right = 'auto';
+            var rect = modal.getBoundingClientRect();
+            modal.style.left = rect.left + 'px';
+            modal.style.top = rect.top + 'px';
+            modal.style.right = 'auto';
             dragging = true;
             startX = e.clientX;
             startY = e.clientY;
@@ -392,15 +401,81 @@
         });
         window.addEventListener('mousemove', function(e) {
             if (!dragging) return;
-            var nx = Math.max(8, Math.min(window.innerWidth - helpModal.offsetWidth - 8, origLeft + (e.clientX - startX)));
-            var ny = Math.max(8, Math.min(window.innerHeight - helpModal.offsetHeight - 8, origTop + (e.clientY - startY)));
-            helpModal.style.left = nx + 'px';
-            helpModal.style.top = ny + 'px';
+            var nx = Math.max(8, Math.min(window.innerWidth - modal.offsetWidth - 8, origLeft + (e.clientX - startX)));
+            var ny = Math.max(8, Math.min(window.innerHeight - modal.offsetHeight - 8, origTop + (e.clientY - startY)));
+            modal.style.left = nx + 'px';
+            modal.style.top = ny + 'px';
         });
         window.addEventListener('mouseup', function() {
             dragging = false;
         });
-    })();
+    }
+
+    makeModalDraggable(helpModal, helpHeader, helpClose);
+    makeModalDraggable(optionsModal, optionsHeader, optionsClose);
+
+    var OPT_DEFAULTS = {
+        autoCopy: true,
+        skipResultTab: false,
+        gridSize: 20,
+        snapToGrid: false,
+        showAlignGuides: true
+    };
+
+    function syncOptionsUI(opts) {
+        optAutoCopyEl.checked = opts.autoCopy;
+        optOpenResultTabEl.checked = !opts.skipResultTab;
+        if (!optAutoCopyEl.checked) {
+            optOpenResultTabEl.checked = true;
+            optOpenResultTabEl.disabled = true;
+        } else {
+            optOpenResultTabEl.disabled = false;
+        }
+        optGridSizeEl.value = opts.gridSize;
+        optSnapToGridEl.checked = opts.snapToGrid;
+        optShowAlignGuidesEl.checked = opts.showAlignGuides;
+    }
+
+    function saveEditorOptions() {
+        if (!optAutoCopyEl.checked) {
+            optOpenResultTabEl.checked = true;
+            optOpenResultTabEl.disabled = true;
+        } else {
+            optOpenResultTabEl.disabled = false;
+        }
+        var parsedGrid = Math.max(4, Math.min(200, parseInt(optGridSizeEl.value, 10) || 20));
+        var next = {
+            autoCopy: optAutoCopyEl.checked,
+            skipResultTab: !optOpenResultTabEl.checked,
+            gridSize: parsedGrid,
+            snapToGrid: optSnapToGridEl.checked,
+            showAlignGuides: optShowAlignGuidesEl.checked
+        };
+        editor.setGridOptions({
+            gridSize: next.gridSize,
+            snapToGrid: next.snapToGrid,
+            showAlignGuides: next.showAlignGuides
+        });
+        if (window.chrome && chrome.storage && chrome.storage.sync) {
+            chrome.storage.sync.set(next);
+        }
+    }
+
+    if (window.chrome && chrome.storage && chrome.storage.sync) {
+        chrome.storage.sync.get(OPT_DEFAULTS, function(opts) {
+            syncOptionsUI(opts);
+        });
+        chrome.storage.onChanged.addListener(function(changes, area) {
+            if (area !== 'sync') return;
+            chrome.storage.sync.get(OPT_DEFAULTS, syncOptionsUI);
+        });
+    } else {
+        syncOptionsUI(OPT_DEFAULTS);
+    }
+
+    [optAutoCopyEl, optOpenResultTabEl, optGridSizeEl, optSnapToGridEl, optShowAlignGuidesEl].forEach(function(el) {
+        el.addEventListener('change', saveEditorOptions);
+    });
 
     document.getElementById('zoom-out').addEventListener('click', function() { editor.adjustZoom(-0.2); });
     document.getElementById('zoom-in').addEventListener('click', function() { editor.adjustZoom(0.2); });
@@ -530,6 +605,10 @@
         var key = e.key.toLowerCase();
         var mod = e.ctrlKey || e.metaKey;
 
+        if (e.key === 'Escape' && optionsModal.style.display === 'flex') {
+            toggleOptions(false);
+            return;
+        }
         if (e.key === 'Escape' && helpModal.style.display === 'flex') {
             toggleHelp(false);
             return;
