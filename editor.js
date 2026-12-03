@@ -2212,6 +2212,42 @@
         });
     };
 
+    AnnotationEditor.prototype.exportSelectionBlob = function() {
+        var self = this;
+        return new Promise(function(resolve, reject) {
+            if (!self.baseSource || !self.selectedIndices.length) {
+                reject(new Error('No elements selected'));
+                return;
+            }
+            var b = self._getSelectionBounds();
+            if (!b || b.w < 1 || b.h < 1) {
+                reject(new Error('Selection too small'));
+                return;
+            }
+            var x = Math.floor(b.x);
+            var y = Math.floor(b.y);
+            var w = Math.max(1, Math.ceil(b.w));
+            var h = Math.max(1, Math.ceil(b.h));
+
+            var out = document.createElement('canvas');
+            out.width = w;
+            out.height = h;
+            var octx = out.getContext('2d');
+            octx.translate(-x, -y);
+
+            var sorted = self.selectedIndices.slice().sort(function(a, c) { return a - c; });
+            for (var i = 0; i < sorted.length; i++) {
+                var ann = self.annotations[sorted[i]];
+                if (ann) self._drawAnnotation(octx, ann);
+            }
+
+            out.toBlob(function(blob) {
+                if (blob) resolve(blob);
+                else reject(new Error('Failed to encode PNG'));
+            }, 'image/png');
+        });
+    };
+
     AnnotationEditor.prototype._notify = function() {
         var canUngroup = false;
         for (var i = 0; i < this.selectedIndices.length; i++) {

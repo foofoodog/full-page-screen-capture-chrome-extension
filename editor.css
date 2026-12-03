@@ -267,8 +267,22 @@ header::-webkit-scrollbar {
 .actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   flex-shrink: 0;
+}
+
+.tool-btn.action-primary {
+  background: #7c3aed;
+  color: #fff;
+}
+
+.tool-btn.action-primary:hover:not(:disabled) {
+  background: #6d28d9;
+}
+
+.tool-btn.action-success {
+  background: #16a34a;
+  color: #fff;
 }
 
 .btn {

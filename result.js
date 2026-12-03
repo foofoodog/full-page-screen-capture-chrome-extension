@@ -8,6 +8,8 @@
     var filenameEl = document.getElementById('filename');
     var copyBtn = document.getElementById('copy');
     var downloadBtn = document.getElementById('download');
+    var copySelBtn = document.getElementById('copy-sel');
+    var downloadSelBtn = document.getElementById('download-sel');
     var errorEl = document.getElementById('error');
     var workspace = document.getElementById('workspace');
     var baseCanvas = document.getElementById('base-canvas');
@@ -140,12 +142,12 @@
     }
 
     function flashCopyLabel(text, isSuccess) {
-        copyBtn.textContent = text;
-        copyBtn.classList.toggle('success', Boolean(isSuccess));
+        copyBtn.title = text;
+        copyBtn.classList.toggle('action-success', Boolean(isSuccess));
         window.setTimeout(function() {
-            copyBtn.textContent = 'Copy Image';
-            copyBtn.classList.remove('success');
-        }, 2200);
+            copyBtn.title = 'Copy Full Image (Ctrl+C)';
+            copyBtn.classList.remove('action-success');
+        }, 2000);
     }
 
     if (!filename) {
@@ -169,6 +171,8 @@
             undoBtn.disabled = !state.canUndo;
             redoBtn.disabled = !state.canRedo;
             deleteBtn.disabled = !state.hasSelection;
+            copySelBtn.disabled = !state.hasSelection;
+            downloadSelBtn.disabled = !state.hasSelection;
             groupBtn.disabled = !state.canGroup;
             ungroupBtn.disabled = !state.canUngroup;
             clearBtn.disabled = !state.hasAnnotations;
@@ -555,8 +559,42 @@
         }
     }
 
+    async function copySelectedElements() {
+        if (!navigator.clipboard || !window.ClipboardItem) {
+            flashCopyLabel('Clipboard unsupported', false);
+            return;
+        }
+        try {
+            var blob = await editor.exportSelectionBlob();
+            await navigator.clipboard.write([
+                new ClipboardItem({ 'image/png': blob })
+            ]);
+            flashCopyLabel('Selection copied!', true);
+        } catch (err) {
+            flashCopyLabel('Copy failed', false);
+        }
+    }
+
+    async function downloadSelectedElements() {
+        try {
+            var blob = await editor.exportSelectionBlob();
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = filename.replace(/\.png$/i, '') + '-selection.png';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            window.setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+        } catch (err) {
+            showError('Could not export selection PNG: ' + (err && err.message ? err.message : err));
+        }
+    }
+
     copyBtn.addEventListener('click', copyAnnotatedImage);
     downloadBtn.addEventListener('click', downloadAnnotatedImage);
+    copySelBtn.addEventListener('click', copySelectedElements);
+    downloadSelBtn.addEventListener('click', downloadSelectedElements);
 
     window.addEventListener('paste', function(e) {
         if (document.activeElement === textInput) return;
@@ -630,7 +668,8 @@
         }
         if (mod && key === 'c') {
             e.preventDefault();
-            if (editor.cropRect) copyCropSelection();
+            if (e.shiftKey && editor.selectedIndices.length > 0) copySelectedElements();
+            else if (editor.cropRect) copyCropSelection();
             else copyAnnotatedImage();
             return;
         }
@@ -644,7 +683,8 @@
         }
         if (mod && key === 's') {
             e.preventDefault();
-            downloadAnnotatedImage();
+            if (e.shiftKey && editor.selectedIndices.length > 0) downloadSelectedElements();
+            else downloadAnnotatedImage();
             return;
         }
         if (mod && key === 'g') {
@@ -728,8 +768,10 @@
             editor.loadImage(img);
             URL.revokeObjectURL(objectUrl);
             downloadBtn.style.display = 'inline-flex';
+            downloadSelBtn.style.display = 'inline-flex';
             if (navigator.clipboard && window.ClipboardItem) {
                 copyBtn.style.display = 'inline-flex';
+                copySelBtn.style.display = 'inline-flex';
                 if (autoCopied) {
                     flashCopyLabel('Copied!', true);
                 }

@@ -148,8 +148,20 @@
       </div>
 
       <div class="actions">
-        <button id="copy" class="btn primary" type="button" title="Copy annotated image to clipboard (Ctrl+C)">Copy Image</button>
-        <button id="download" class="btn secondary" type="button" title="Download annotated PNG (Ctrl+S)">Download PNG</button>
+        <div class="tool-group">
+          <button id="copy" class="tool-btn action-primary" type="button" title="Copy Full Image (Ctrl+C)" style="display:none">
+            <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          </button>
+          <button id="download" class="tool-btn" type="button" title="Download Full PNG (Ctrl+S)" style="display:none">
+            <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          </button>
+          <button id="copy-sel" class="tool-btn" type="button" title="Copy Selected Elements (Ctrl+Shift+C)" disabled style="display:none">
+            <svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="1.5" stroke-dasharray="3 2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          </button>
+          <button id="download-sel" class="tool-btn" type="button" title="Download Selected Elements (Ctrl+Shift+S)" disabled style="display:none">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 2"/><polyline points="8 12 12 16 16 12"/><line x1="12" y1="8" x2="12" y2="16"/></svg>
+          </button>
+        </div>
       </div>
     </header>
 
@@ -198,6 +210,7 @@
             <span><kbd>Ctrl+C</kbd> Copy</span><span><kbd>Ctrl+X</kbd> Cut</span>
             <span><kbd>Ctrl+Shift+X</kbd> Float Layer</span><span><kbd>Enter</kbd> Apply Crop</span>
             <span><kbd>Ctrl+V</kbd> Paste Image</span><span><kbd>Ctrl+S</kbd> Download PNG</span>
+            <span><kbd>Ctrl+Shift+C</kbd> Copy Selected</span><span><kbd>Ctrl+Shift+S</kbd> Save Selected</span>
             <span><kbd>Ctrl+Z</kbd> / <kbd>Ctrl+Y</kbd> Undo / Redo</span><span><kbd>Ctrl+Drag</kbd> Pan</span>
             <span><kbd>Ctrl+Wheel</kbd> Zoom</span><span></span>
           </div>
