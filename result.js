@@ -169,6 +169,7 @@
         t: 'text',
         b: 'pixelate',
         n: 'step',
+        u: 'ruler',
         x: 'crop'
     };
 

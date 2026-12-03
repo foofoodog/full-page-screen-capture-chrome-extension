@@ -207,7 +207,7 @@ chrome.storage.sync.get(DEFAULT_OPTIONS, function(options) {
 
         if (chrome.tabs.getZoom && chrome.tabs.setZoom) {
             chrome.tabs.getZoom(tab.id, function(originalZoom) {
-                if (chrome.runtime.lastError || !originalZoom || originalZoom <= 1.01) {
+                if (chrome.runtime.lastError || typeof originalZoom !== 'number' || Math.abs(originalZoom - 1.0) < 0.001) {
                     startCapture(null);
                     return;
                 }

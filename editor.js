@@ -349,7 +349,7 @@
             if (e.shiftKey) {
                 var sdx = x2 - this.draft.x1;
                 var sdy = y2 - this.draft.y1;
-                if (this.draft.type === 'line' || this.draft.type === 'arrow') {
+                if (this.draft.type === 'line' || this.draft.type === 'arrow' || this.draft.type === 'ruler') {
                     var angle = Math.round(Math.atan2(sdy, sdx) / (Math.PI / 4)) * (Math.PI / 4);
                     var len = Math.hypot(sdx, sdy);
                     x2 = this.draft.x1 + Math.cos(angle) * len;
@@ -660,6 +660,8 @@
             this._drawText(ctx, ann);
         } else if (ann.type === 'step') {
             this._drawStep(ctx, ann);
+        } else if (ann.type === 'ruler') {
+            this._drawRuler(ctx, ann);
         }
 
         ctx.restore();
@@ -753,6 +755,107 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(String(ann.number), ann.x, ann.y + 1);
+    };
+
+    AnnotationEditor.prototype._drawRuler = function(ctx, ann) {
+        var dx = ann.x2 - ann.x1;
+        var dy = ann.y2 - ann.y1;
+        var distPx = Math.hypot(dx, dy);
+        if (distPx < 2) return;
+
+        var ux = dx / distPx;
+        var uy = dy / distPx;
+        var nx = -uy;
+        var ny = ux;
+
+        var dpr = window.devicePixelRatio || 1;
+        var pxPerInch = 96 * dpr;
+        var pxPerMm = pxPerInch / 25.4;
+        var inches = distPx / pxPerInch;
+        var mm = distPx / pxPerMm;
+
+        var lineW = Math.max(2, Math.min(4, ann.size * 0.6));
+        ctx.lineWidth = lineW;
+
+        // Main baseline
+        ctx.beginPath();
+        ctx.moveTo(ann.x1, ann.y1);
+        ctx.lineTo(ann.x2, ann.y2);
+        ctx.stroke();
+
+        // End caps
+        var capHalf = 10 * dpr;
+        ctx.beginPath();
+        ctx.moveTo(ann.x1 - nx * capHalf, ann.y1 - ny * capHalf);
+        ctx.lineTo(ann.x1 + nx * capHalf, ann.y1 + ny * capHalf);
+        ctx.moveTo(ann.x2 - nx * capHalf, ann.y2 - ny * capHalf);
+        ctx.lineTo(ann.x2 + nx * capHalf, ann.y2 + ny * capHalf);
+        ctx.stroke();
+
+        // 1/10-inch ticks on the +normal side
+        ctx.lineWidth = Math.max(1, lineW * 0.55);
+        var tenthInch = pxPerInch / 10;
+        var tenthCount = Math.floor(distPx / tenthInch);
+        ctx.beginPath();
+        for (var i = 1; i <= tenthCount; i++) {
+            var pos = i * tenthInch;
+            var tickLen = (i % 10 === 0) ? 10 * dpr : (i % 5 === 0 ? 7 * dpr : 4 * dpr);
+            var tx = ann.x1 + ux * pos;
+            var ty = ann.y1 + uy * pos;
+            ctx.moveTo(tx, ty);
+            ctx.lineTo(tx + nx * tickLen, ty + ny * tickLen);
+        }
+        ctx.stroke();
+
+        // Millimeter ticks on the -normal side
+        var mmStep = pxPerMm >= 3 ? 1 : 2;
+        var mmCount = Math.floor(distPx / pxPerMm);
+        ctx.beginPath();
+        for (var m = mmStep; m <= mmCount; m += mmStep) {
+            var mPos = m * pxPerMm;
+            var mLen = (m % 10 === 0) ? 10 * dpr : (m % 5 === 0 ? 7 * dpr : 4 * dpr);
+            var mx = ann.x1 + ux * mPos;
+            var my = ann.y1 + uy * mPos;
+            ctx.moveTo(mx, my);
+            ctx.lineTo(mx - nx * mLen, my - ny * mLen);
+        }
+        ctx.stroke();
+
+        // Measurement pill at midpoint
+        var label = inches.toFixed(1) + ' in  |  ' + mm.toFixed(1) + ' mm';
+        var fontSize = Math.round(13 * dpr);
+        ctx.font = '700 ' + fontSize + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        var textW = ctx.measureText(label).width;
+        var padX = 8 * dpr;
+        var padY = 5 * dpr;
+        var boxW = textW + padX * 2;
+        var boxH = fontSize + padY * 2;
+
+        var midX = (ann.x1 + ann.x2) / 2;
+        var midY = (ann.y1 + ann.y2) / 2 - (18 * dpr);
+        if (midY - boxH / 2 < 4) {
+            midY = (ann.y1 + ann.y2) / 2 + (18 * dpr) + boxH / 2;
+        }
+        var boxX = Math.max(4, Math.min(this.baseSource.width - boxW - 4, midX - boxW / 2));
+        var boxY = Math.max(4, Math.min(this.baseSource.height - boxH - 4, midY - boxH / 2));
+
+        ctx.fillStyle = 'rgba(24, 24, 27, 0.9)';
+        ctx.beginPath();
+        if (ctx.roundRect) {
+            ctx.roundRect(boxX, boxY, boxW, boxH, 5 * dpr);
+        } else {
+            ctx.rect(boxX, boxY, boxW, boxH);
+        }
+        ctx.fill();
+
+        ctx.lineWidth = Math.max(1.5, dpr);
+        ctx.strokeStyle = ann.color;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, boxX + boxW / 2, boxY + boxH / 2 + 1);
     };
 
     AnnotationEditor.prototype.exportBlob = function() {

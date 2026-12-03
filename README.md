@@ -4,7 +4,7 @@ A Manifest V3 Chrome extension for capturing full-page screenshots and annotatin
 
 ## Features
 
-- **Full-Page Capture**: Scrolls and stitches the entire webpage into a full-resolution PNG (`Alt+Shift+P` or click the extension icon). Automatically splits extremely tall pages that exceed Chrome's maximum canvas height.
+- **Full-Page Capture**: Temporarily sets browser zoom to 100% during capture (restoring your original zoom afterward) and stitches the entire webpage into a full-resolution PNG (`Alt+Shift+P` or click the extension icon). Extremely tall pages that exceed Chrome's canvas limits are proportionally downscaled to stay in a single image.
 - **Built-In Annotation Editor**: Opens directly after capture so you can mark up screenshots without leaving the browser.
 - **Annotation Tools**:
   - **Arrow (`A`)**: Directional arrows with filled arrowheads (hold `Shift` to snap to 45-degree angles).
@@ -14,6 +14,7 @@ A Manifest V3 Chrome extension for capturing full-page screenshots and annotatin
   - **Text (`T`)**: Click anywhere to type multi-line text directly on the screenshot.
   - **Pixelate/Blur (`B`)**: Drag over sensitive details to pixelate them.
   - **Step Counter (`N`)**: Click to place auto-incrementing numbered badges.
+  - **Ruler (`U`)**: Drag to measure distance with 1/10-inch and millimeter tick marks and a `in | mm` readout (hold `Shift` to snap to 45-degree angles).
   - **Crop (`X`)**: Drag to select a region and press `Enter` to crop (undoable).
   - **Select/Move (`V`)**: Select, reposition, recolor, resize, or delete (`Del`/`Backspace`) existing annotations.
 - **Styling & History**: 8 color swatches plus a custom color picker, 4 stroke-size presets, zoom controls (`Fit`, `100%`, `+`, `-`), and full Undo/Redo (`Ctrl+Z`, `Ctrl+Y` / `Ctrl+Shift+Z`).
