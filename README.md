@@ -17,7 +17,7 @@ A Manifest V3 Chrome extension for capturing full-page screenshots and annotatin
   - **Ruler (`U`)**: Drag to measure distance with 1/10-inch & millimeter ticks (`in | mm`) or pixel & point ticks (`px | pt`); right-click to switch units, and hold `Shift` to snap to 45-degree angles.
   - **Crop (`X`)**: Drag to select a region and press `Enter` to crop (undoable), or click **Copy Selection** to copy just that region to the clipboard.
   - **Select/Move (`V`)**: Select, reposition, recolor, resize, or delete (`Del`/`Backspace`) existing annotations, including pasted images (`Ctrl+V`).
-- **Styling, Navigation & Persistence**: 8 color swatches plus a custom color picker, 4 stroke-size presets, `Ctrl + Wheel` cursor-centered zoom, `Space + Drag` panning, full Undo/Redo (`Ctrl+Z`, `Ctrl+Y` / `Ctrl+Shift+Z`), and automatic persistence of your last-used tool, color, thickness, and text/shape options.
+- **Styling, Navigation & Persistence**: 8 color swatches plus a custom color picker, 4 stroke-size presets, `Ctrl + Wheel` cursor-centered zoom, `Ctrl + Drag` panning, full Undo/Redo (`Ctrl+Z`, `Ctrl+Y` / `Ctrl+Shift+Z`), and automatic persistence of your last-used tool, color, thickness, and text/shape options.
 - **Copy & Paste Workflow**:
   - **Copy Image (`Ctrl+C`)**: Renders the screenshot and all annotations at full resolution and copies the PNG to your clipboard for immediate pasting.
   - **Download PNG (`Ctrl+S`)**: Saves the annotated full-resolution PNG to disk.

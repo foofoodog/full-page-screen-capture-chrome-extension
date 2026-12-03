@@ -324,21 +324,25 @@
         });
 
         window.addEventListener('keydown', function(e) {
-            if (e.code === 'Space' && document.activeElement !== self.textInput && !e.repeat) {
-                e.preventDefault();
-                self.spaceDown = true;
+            if ((e.key === 'Control' || e.key === 'Meta') && document.activeElement !== self.textInput && !e.repeat) {
                 self.canvas.classList.add('pan-ready');
             }
         });
 
         window.addEventListener('keyup', function(e) {
-            if (e.code === 'Space') {
-                self.spaceDown = false;
+            if (e.key === 'Control' || e.key === 'Meta') {
                 self.isPanning = false;
                 self.panStart = null;
                 self.canvas.classList.remove('pan-ready');
                 self.canvas.classList.remove('panning');
             }
+        });
+
+        window.addEventListener('blur', function() {
+            self.isPanning = false;
+            self.panStart = null;
+            self.canvas.classList.remove('pan-ready');
+            self.canvas.classList.remove('panning');
         });
 
         this.workspace.addEventListener('wheel', function(e) {
@@ -361,7 +365,7 @@
         this.canvas.addEventListener('mousedown', function(e) {
             if (e.button !== 0 || !self.baseSource) return;
             e.preventDefault();
-            if (self.spaceDown) {
+            if (e.ctrlKey || e.metaKey) {
                 self.isPanning = true;
                 self.panStart = {
                     x: e.clientX,
