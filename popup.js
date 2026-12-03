@@ -20,7 +20,7 @@ function hide(id) { $(id).style.display = 'none'; }
 
 
 function getFilename(contentURL) {
-    var name = contentURL.split('?')[0].split('#')[0];
+    var name = (contentURL || '').split('?')[0].split('#')[0];
     if (name) {
         name = name
             .replace(/^https?:\/\//, '')
@@ -187,7 +187,11 @@ function splitnotifier(count) {
 
 chrome.storage.sync.get(DEFAULT_OPTIONS, function(options) {
     chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
-        var tab = tabs[0];
+        var tab = tabs && tabs[0];
+        if (!tab) {
+            errorHandler('invalid url');
+            return;
+        }
         currentTab = tab; // used in later calls to get tab info
 
         var filename = getFilename(tab.url);

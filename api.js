@@ -17,6 +17,9 @@ window.CaptureAPI = (function() {
         ];
 
     function isValidUrl(url) {
+        if (!url) {
+            return false;
+        }
         // couldn't find a better way to tell if executeScript
         // wouldn't work -- so just testing against known urls
         // for now...
