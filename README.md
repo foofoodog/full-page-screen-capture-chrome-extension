@@ -1,24 +1,44 @@
-Full Page Screen Capture
-========================
+# Full Page Screen Capture
 
-A simple Google Chrome extension that takes a screen capture of a full web page. Every extension I tried couldn’t do this on Chrome 22 on Mac OSX Lion. So, I built this one to reliably do it. (Not tested, yet, on any other configurations.)
+A Manifest V3 Chrome extension for capturing full-page screenshots and annotating them in a built-in Flameshot-style editor before copying or downloading.
 
-### To Install
+## Features
 
-For development:
+- **Full-Page Capture**: Scrolls and stitches the entire webpage into a full-resolution PNG (`Alt+Shift+P` or click the extension icon). Automatically splits extremely tall pages that exceed Chrome's maximum canvas height.
+- **Built-In Annotation Editor**: Opens directly after capture so you can mark up screenshots without leaving the browser.
+- **Annotation Tools**:
+  - **Arrow (`A`)**: Directional arrows with filled arrowheads (hold `Shift` to snap to 45-degree angles).
+  - **Rectangle (`R`) & Circle/Ellipse (`C`)**: Outlined shapes (hold `Shift` for squares/circles).
+  - **Line (`L`)**: Straight lines (hold `Shift` to snap to 45-degree angles).
+  - **Pencil (`P`) & Highlighter/Marker (`M`)**: Freehand drawing and semi-transparent highlighting (hold `Shift` to snap horizontally or vertically).
+  - **Text (`T`)**: Click anywhere to type multi-line text directly on the screenshot.
+  - **Pixelate/Blur (`B`)**: Drag over sensitive details to pixelate them.
+  - **Step Counter (`N`)**: Click to place auto-incrementing numbered badges.
+  - **Crop (`X`)**: Drag to select a region and press `Enter` to crop (undoable).
+  - **Select/Move (`V`)**: Select, reposition, recolor, resize, or delete (`Del`/`Backspace`) existing annotations.
+- **Styling & History**: 8 color swatches plus a custom color picker, 4 stroke-size presets, zoom controls (`Fit`, `100%`, `+`, `-`), and full Undo/Redo (`Ctrl+Z`, `Ctrl+Y` / `Ctrl+Shift+Z`).
+- **Copy & Paste Workflow**:
+  - **Copy Image (`Ctrl+C`)**: Renders the screenshot and all annotations at full resolution and copies the PNG to your clipboard for immediate pasting.
+  - **Download PNG (`Ctrl+S`)**: Saves the annotated full-resolution PNG to disk.
+  - **Extension Options**: Configure automatic clipboard copy on capture and whether to open the annotator automatically or launch it from the popup.
 
-1. Clone this repo
-2. Open up Chrome and go to the extensions page (Window → Extensions)
-3. Enable developer mode (if it’s not already)
-4. Click on “Load unpacked extension…”
-5. Select the folder for this app
+## Installation
 
-From the webstore:
+### From Release Zip
 
-Find the [Full Page Screen Capture App](https://chrome.google.com/webstore/detail/full-page-screen-capture/fdpohaocaechififmbbbbbknoalclacl) in the Chrome Webstore and click install. (NOTE: the webstore version is now running on a private branch of this repo and will have more updates.)
+1. Download `full-page-screen-capture.zip` from the [Releases](https://github.com/foofoodog/full-page-screen-capture-chrome-extension/releases) page and unzip it.
+2. Open `chrome://extensions` in Chrome and enable **Developer mode**.
+3. Click **Load unpacked** and select the unzipped folder.
 
-### Extra notes:
+### From Source
 
-*   Please report any bugs that you find as issues on the project
-*   More details on [this blog post](http://mrcoles.com/full-page-screen-capture-chrome-extension/)
-*   Thank you to [terrycojones](https://github.com/terrycojones) & [gleitz](https://github.com/gleitz) for contributions!
+1. Clone this repository:
+   ```bash
+   git clone https://github.com/foofoodog/full-page-screen-capture-chrome-extension.git
+   ```
+2. Open `chrome://extensions` in Chrome and enable **Developer mode**.
+3. Click **Load unpacked** and select the cloned repository folder.
+
+## License
+
+MIT License. See [LICENSE](LICENSE) for details.
