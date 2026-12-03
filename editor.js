@@ -26,6 +26,7 @@
         this.dashed = false;
         this.fillMode = 'none';
         this.rulerUnit = 'in-mm';
+        this.fillOnDelete = false;
         this.stepCounter = 1;
 
         this.zoomMode = 'fit'; // 'fit' | 'custom'
@@ -164,6 +165,11 @@
             this.annotations[this.selectedIndex].unit = unit;
             this.render();
         }
+        this._notify();
+    };
+
+    AnnotationEditor.prototype.setFillOnDelete = function(fillOnDelete) {
+        this.fillOnDelete = Boolean(fillOnDelete);
         this._notify();
     };
 
@@ -711,7 +717,12 @@
         clearedBase.height = this.baseSource.height;
         var bctx = clearedBase.getContext('2d');
         bctx.drawImage(this.baseSource, 0, 0);
-        bctx.clearRect(x, y, w, h);
+        if (this.fillOnDelete) {
+            bctx.fillStyle = this.color;
+            bctx.fillRect(x, y, w, h);
+        } else {
+            bctx.clearRect(x, y, w, h);
+        }
 
         this.baseSource = clearedBase;
         this.cropRect = null;
@@ -1337,6 +1348,7 @@
             fillMode: this.fillMode,
             textBg: this.textBg,
             rulerUnit: this.rulerUnit,
+            fillOnDelete: this.fillOnDelete,
             canUndo: this.undoStack.length > 0,
             canRedo: this.redoStack.length > 0,
             hasAnnotations: this.annotations.length > 0,

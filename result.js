@@ -42,6 +42,7 @@
     var optFontSizeRow = document.getElementById('opt-fontsize-row');
     var optTextBgRow = document.getElementById('opt-textbg-row');
     var optRulerRow = document.getElementById('opt-ruler-row');
+    var optCropRow = document.getElementById('opt-crop-row');
 
     var dashedBtn = document.getElementById('dashed-btn');
     var fillModeEl = document.getElementById('fill-mode');
@@ -49,6 +50,7 @@
     var fontSizeEl = document.getElementById('font-size');
     var textBgBtn = document.getElementById('text-bg-btn');
     var rulerUnitEl = document.getElementById('ruler-unit');
+    var fillOnDeleteBtn = document.getElementById('fill-on-delete-btn');
 
     var toolButtons = Array.prototype.slice.call(document.querySelectorAll('.tool-btn[data-tool]'));
     var swatchButtons = Array.prototype.slice.call(document.querySelectorAll('.swatch[data-color]'));
@@ -64,7 +66,8 @@
         textBg: false,
         dashed: false,
         fillMode: 'none',
-        rulerUnit: 'in-mm'
+        rulerUnit: 'in-mm',
+        fillOnDelete: false
     };
 
     function loadPrefs() {
@@ -143,6 +146,8 @@
             fillModeEl.value = state.fillMode || 'none';
             textBgBtn.classList.toggle('active', Boolean(state.textBg));
             textBgBtn.textContent = state.textBg ? 'On' : 'Off';
+            fillOnDeleteBtn.classList.toggle('active', Boolean(state.fillOnDelete));
+            fillOnDeleteBtn.textContent = state.fillOnDelete ? 'On' : 'Off';
 
             zoomFitBtn.classList.toggle('active', state.zoomMode === 'fit');
             zoom100Btn.textContent = Math.round(state.zoom * 100) + '%';
@@ -181,7 +186,8 @@
         rect: 'Rectangle Options',
         ellipse: 'Circle / Ellipse Options',
         text: 'Text Options',
-        ruler: 'Ruler Options'
+        ruler: 'Ruler Options',
+        crop: 'Crop Options'
     };
 
     function openToolOptions(tool, anchorBtn) {
@@ -189,7 +195,8 @@
         var hasFillOpt = (tool === 'rect' || tool === 'ellipse');
         var hasTextOpts = (tool === 'text');
         var hasRulerOpts = (tool === 'ruler');
-        if (!hasShapeOpts && !hasTextOpts && !hasRulerOpts) {
+        var hasCropOpts = (tool === 'crop');
+        if (!hasShapeOpts && !hasTextOpts && !hasRulerOpts && !hasCropOpts) {
             closeToolOptions();
             return;
         }
@@ -201,6 +208,7 @@
         optFontSizeRow.style.display = hasTextOpts ? 'flex' : 'none';
         optTextBgRow.style.display = hasTextOpts ? 'flex' : 'none';
         optRulerRow.style.display = hasRulerOpts ? 'flex' : 'none';
+        optCropRow.style.display = hasCropOpts ? 'flex' : 'none';
 
         var rect = anchorBtn.getBoundingClientRect();
         popover.style.display = 'flex';
@@ -227,6 +235,7 @@
     editor.setDashed(prefs.dashed);
     editor.setFillMode(prefs.fillMode || 'none');
     editor.setRulerUnit(prefs.rulerUnit);
+    editor.setFillOnDelete(prefs.fillOnDelete);
 
     toolButtons.forEach(function(btn) {
         var tool = btn.getAttribute('data-tool');
@@ -281,6 +290,12 @@
         prefs.rulerUnit = rulerUnitEl.value;
         savePrefs();
         editor.setRulerUnit(prefs.rulerUnit);
+    });
+
+    fillOnDeleteBtn.addEventListener('click', function() {
+        prefs.fillOnDelete = !prefs.fillOnDelete;
+        savePrefs();
+        editor.setFillOnDelete(prefs.fillOnDelete);
     });
 
     swatchButtons.forEach(function(btn) {
