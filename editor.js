@@ -206,6 +206,7 @@
 
         this.canvas.addEventListener('mousedown', function(e) {
             if (e.button !== 0 || !self.baseSource) return;
+            e.preventDefault();
             self._onMouseDown(e);
         });
 
@@ -408,18 +409,26 @@
     };
 
     AnnotationEditor.prototype._openTextInput = function(pt) {
+        var self = this;
         this.pendingTextPos = pt;
         var fontSizePx = this._fontSizeForStroke(this.strokeSize);
         var displayFontSize = Math.max(12, Math.round(fontSizePx * this.zoom));
 
-        this.textOverlay.style.left = Math.round(pt.x * this.zoom) + 'px';
-        this.textOverlay.style.top = Math.round(pt.y * this.zoom) + 'px';
+        var left = Math.min(Math.round(pt.x * this.zoom), Math.max(0, this.canvas.clientWidth - 160));
+        var top = Math.min(Math.round(pt.y * this.zoom), Math.max(0, this.canvas.clientHeight - 40));
+
+        this.textOverlay.style.left = left + 'px';
+        this.textOverlay.style.top = top + 'px';
         this.textOverlay.style.display = 'block';
 
         this.textInput.value = '';
         this.textInput.style.color = this.color;
         this.textInput.style.fontSize = displayFontSize + 'px';
-        this.textInput.focus();
+        window.requestAnimationFrame(function() {
+            if (self.pendingTextPos) {
+                self.textInput.focus();
+            }
+        });
     };
 
     AnnotationEditor.prototype._commitText = function() {

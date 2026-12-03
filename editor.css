@@ -302,6 +302,8 @@ main {
   outline: none;
   resize: both;
   overflow: hidden;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 #crop-bar {
