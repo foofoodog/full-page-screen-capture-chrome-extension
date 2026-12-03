@@ -570,7 +570,7 @@
 
         if (this.tool === 'select') {
             var hit = this._hitTest(pt.x, pt.y);
-            var additive = e.ctrlKey || e.metaKey || e.shiftKey;
+            var additive = e.shiftKey;
             if (hit >= 0) {
                 var hitGroup = this._expandGroup([hit]);
                 if (additive) {
