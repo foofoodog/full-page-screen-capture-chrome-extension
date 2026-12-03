@@ -23,6 +23,7 @@
         this.textBg = false;
         this.dashed = false;
         this.filled = false;
+        this.rulerUnit = 'in-mm';
         this.stepCounter = 1;
 
         this.zoomMode = 'fit'; // 'fit' | 'custom'
@@ -149,6 +150,16 @@
         if (this.selectedIndex >= 0 && this.annotations[this.selectedIndex]) {
             this._pushUndo();
             this.annotations[this.selectedIndex].filled = filled;
+            this.render();
+        }
+        this._notify();
+    };
+
+    AnnotationEditor.prototype.setRulerUnit = function(unit) {
+        this.rulerUnit = unit;
+        if (this.selectedIndex >= 0 && this.annotations[this.selectedIndex] && this.annotations[this.selectedIndex].type === 'ruler') {
+            this._pushUndo();
+            this.annotations[this.selectedIndex].unit = unit;
             this.render();
         }
         this._notify();
@@ -468,6 +479,7 @@
                 size: this.strokeSize,
                 dashed: this.dashed,
                 filled: this.filled,
+                unit: this.rulerUnit,
                 x1: pt.x,
                 y1: pt.y,
                 x2: pt.x,
@@ -988,8 +1000,7 @@
         var dpr = window.devicePixelRatio || 1;
         var pxPerInch = 96 * dpr;
         var pxPerMm = pxPerInch / 25.4;
-        var inches = distPx / pxPerInch;
-        var mm = distPx / pxPerMm;
+        var unit = ann.unit || 'in-mm';
 
         var lineW = Math.max(2, Math.min(4, ann.size * 0.6));
         ctx.lineWidth = lineW;
@@ -1009,37 +1020,78 @@
         ctx.lineTo(ann.x2 + nx * capHalf, ann.y2 + ny * capHalf);
         ctx.stroke();
 
-        // 1/10-inch ticks on the +normal side
         ctx.lineWidth = Math.max(1, lineW * 0.55);
-        var tenthInch = pxPerInch / 10;
-        var tenthCount = Math.floor(distPx / tenthInch);
-        ctx.beginPath();
-        for (var i = 1; i <= tenthCount; i++) {
-            var pos = i * tenthInch;
-            var tickLen = (i % 10 === 0) ? 10 * dpr : (i % 5 === 0 ? 7 * dpr : 4 * dpr);
-            var tx = ann.x1 + ux * pos;
-            var ty = ann.y1 + uy * pos;
-            ctx.moveTo(tx, ty);
-            ctx.lineTo(tx + nx * tickLen, ty + ny * tickLen);
-        }
-        ctx.stroke();
+        var label;
 
-        // Millimeter ticks on the -normal side
-        var mmStep = pxPerMm >= 3 ? 1 : 2;
-        var mmCount = Math.floor(distPx / pxPerMm);
-        ctx.beginPath();
-        for (var m = mmStep; m <= mmCount; m += mmStep) {
-            var mPos = m * pxPerMm;
-            var mLen = (m % 10 === 0) ? 10 * dpr : (m % 5 === 0 ? 7 * dpr : 4 * dpr);
-            var mx = ann.x1 + ux * mPos;
-            var my = ann.y1 + uy * mPos;
-            ctx.moveTo(mx, my);
-            ctx.lineTo(mx - nx * mLen, my - ny * mLen);
+        if (unit === 'px-pt') {
+            var cssPx = distPx / dpr;
+            var pts = cssPx * 72 / 96;
+
+            // 10px ticks on +normal side
+            var pxStep = 10 * dpr;
+            var pxCount = Math.floor(distPx / pxStep);
+            ctx.beginPath();
+            for (var p = 1; p <= pxCount; p++) {
+                var pPos = p * pxStep;
+                var pLen = (p % 10 === 0) ? 10 * dpr : (p % 5 === 0 ? 7 * dpr : 4 * dpr);
+                var px = ann.x1 + ux * pPos;
+                var py = ann.y1 + uy * pPos;
+                ctx.moveTo(px, py);
+                ctx.lineTo(px + nx * pLen, py + ny * pLen);
+            }
+            ctx.stroke();
+
+            // 10pt ticks on -normal side
+            var ptStep = (10 * 96 / 72) * dpr;
+            var ptCount = Math.floor(distPx / ptStep);
+            ctx.beginPath();
+            for (var t = 1; t <= ptCount; t++) {
+                var tPos = t * ptStep;
+                var tLen = (t % 10 === 0) ? 10 * dpr : (t % 5 === 0 ? 7 * dpr : 4 * dpr);
+                var qx = ann.x1 + ux * tPos;
+                var qy = ann.y1 + uy * tPos;
+                ctx.moveTo(qx, qy);
+                ctx.lineTo(qx - nx * tLen, qy - ny * tLen);
+            }
+            ctx.stroke();
+
+            label = Math.round(cssPx) + ' px  |  ' + pts.toFixed(1) + ' pt';
+        } else {
+            var inches = distPx / pxPerInch;
+            var mm = distPx / pxPerMm;
+
+            // 1/10-inch ticks on the +normal side
+            var tenthInch = pxPerInch / 10;
+            var tenthCount = Math.floor(distPx / tenthInch);
+            ctx.beginPath();
+            for (var i = 1; i <= tenthCount; i++) {
+                var pos = i * tenthInch;
+                var tickLen = (i % 10 === 0) ? 10 * dpr : (i % 5 === 0 ? 7 * dpr : 4 * dpr);
+                var tx = ann.x1 + ux * pos;
+                var ty = ann.y1 + uy * pos;
+                ctx.moveTo(tx, ty);
+                ctx.lineTo(tx + nx * tickLen, ty + ny * tickLen);
+            }
+            ctx.stroke();
+
+            // Millimeter ticks on the -normal side
+            var mmStep = pxPerMm >= 3 ? 1 : 2;
+            var mmCount = Math.floor(distPx / pxPerMm);
+            ctx.beginPath();
+            for (var m = mmStep; m <= mmCount; m += mmStep) {
+                var mPos = m * pxPerMm;
+                var mLen = (m % 10 === 0) ? 10 * dpr : (m % 5 === 0 ? 7 * dpr : 4 * dpr);
+                var mx = ann.x1 + ux * mPos;
+                var my = ann.y1 + uy * mPos;
+                ctx.moveTo(mx, my);
+                ctx.lineTo(mx - nx * mLen, my - ny * mLen);
+            }
+            ctx.stroke();
+
+            label = inches.toFixed(1) + ' in  |  ' + mm.toFixed(1) + ' mm';
         }
-        ctx.stroke();
 
         // Measurement pill at midpoint
-        var label = inches.toFixed(1) + ' in  |  ' + mm.toFixed(1) + ' mm';
         var fontSize = Math.round(13 * dpr);
         ctx.font = '700 ' + fontSize + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
         var textW = ctx.measureText(label).width;
@@ -1132,6 +1184,7 @@
             dashed: this.dashed,
             filled: this.filled,
             textBg: this.textBg,
+            rulerUnit: this.rulerUnit,
             canUndo: this.undoStack.length > 0,
             canRedo: this.redoStack.length > 0,
             hasAnnotations: this.annotations.length > 0,

@@ -27,12 +27,14 @@
     var optFontRow = document.getElementById('opt-font-row');
     var optFontSizeRow = document.getElementById('opt-fontsize-row');
     var optTextBgRow = document.getElementById('opt-textbg-row');
+    var optRulerRow = document.getElementById('opt-ruler-row');
 
     var dashedBtn = document.getElementById('dashed-btn');
     var fillBtn = document.getElementById('fill-btn');
     var fontFamilyEl = document.getElementById('font-family');
     var fontSizeEl = document.getElementById('font-size');
     var textBgBtn = document.getElementById('text-bg-btn');
+    var rulerUnitEl = document.getElementById('ruler-unit');
 
     var toolButtons = Array.prototype.slice.call(document.querySelectorAll('.tool-btn[data-tool]'));
     var swatchButtons = Array.prototype.slice.call(document.querySelectorAll('.swatch[data-color]'));
@@ -47,7 +49,8 @@
         fontSize: 24,
         textBg: false,
         dashed: false,
-        filled: false
+        filled: false,
+        rulerUnit: 'in-mm'
     };
 
     function loadPrefs() {
@@ -161,14 +164,16 @@
         arrow: 'Arrow Options',
         rect: 'Rectangle Options',
         ellipse: 'Circle / Ellipse Options',
-        text: 'Text Options'
+        text: 'Text Options',
+        ruler: 'Ruler Options'
     };
 
     function openToolOptions(tool, anchorBtn) {
         var hasShapeOpts = (tool === 'line' || tool === 'arrow' || tool === 'rect' || tool === 'ellipse');
         var hasFillOpt = (tool === 'rect' || tool === 'ellipse');
         var hasTextOpts = (tool === 'text');
-        if (!hasShapeOpts && !hasTextOpts) {
+        var hasRulerOpts = (tool === 'ruler');
+        if (!hasShapeOpts && !hasTextOpts && !hasRulerOpts) {
             closeToolOptions();
             return;
         }
@@ -179,6 +184,7 @@
         optFontRow.style.display = hasTextOpts ? 'flex' : 'none';
         optFontSizeRow.style.display = hasTextOpts ? 'flex' : 'none';
         optTextBgRow.style.display = hasTextOpts ? 'flex' : 'none';
+        optRulerRow.style.display = hasRulerOpts ? 'flex' : 'none';
 
         var rect = anchorBtn.getBoundingClientRect();
         popover.style.display = 'flex';
@@ -197,11 +203,13 @@
     selectSize(prefs.strokeSize);
     fontFamilyEl.value = prefs.fontFamily;
     fontSizeEl.value = String(prefs.fontSize);
+    rulerUnitEl.value = prefs.rulerUnit;
     editor.setFontFamily(prefs.fontFamily);
     editor.setFontSize(prefs.fontSize);
     editor.setTextBg(prefs.textBg);
     editor.setDashed(prefs.dashed);
     editor.setFilled(prefs.filled);
+    editor.setRulerUnit(prefs.rulerUnit);
 
     toolButtons.forEach(function(btn) {
         var tool = btn.getAttribute('data-tool');
@@ -250,6 +258,12 @@
         prefs.textBg = !prefs.textBg;
         savePrefs();
         editor.setTextBg(prefs.textBg);
+    });
+
+    rulerUnitEl.addEventListener('change', function() {
+        prefs.rulerUnit = rulerUnitEl.value;
+        savePrefs();
+        editor.setRulerUnit(prefs.rulerUnit);
     });
 
     swatchButtons.forEach(function(btn) {
