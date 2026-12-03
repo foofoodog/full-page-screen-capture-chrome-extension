@@ -536,7 +536,7 @@ main {
   z-index: 200;
   display: none;
   flex-direction: column;
-  width: 440px;
+  width: 480px;
   max-width: calc(100vw - 24px);
   background: #232329;
   border: 1px solid #3f3f4a;
