@@ -15,7 +15,7 @@ A Manifest V3 Chrome extension for capturing full-page screenshots and annotatin
   - **Pixelate/Blur (`B`)**: Drag over sensitive details to pixelate them.
   - **Step Counter (`N`)**: Click to place auto-incrementing numbered badges.
   - **Ruler (`U`)**: Drag to measure distance with 1/10-inch & millimeter ticks (`in | mm`) or pixel & point ticks (`px | pt`); right-click to switch units, and hold `Shift` to snap to 45-degree angles.
-  - **Crop (`X`)**: Drag to select a region and press `Enter` to crop, `Delete` to clear it to transparent (or right-click **Crop** for **Fill on delete** to fill with the active color), or click **Copy Selection** to copy just that region to the clipboard.
+  - **Crop (`X`)**: Drag to select a region, then press `Ctrl+C` to copy, `Ctrl+X` to cut, `Delete` to remove, or `Enter` to crop (right-click **Crop** for **Fill on delete** to fill cut/deleted areas with the active color instead of transparent).
   - **Bucket Fill (`F`)**: Click a transparent or solid region to flood-fill it with the active color.
   - **Select/Move (`V`)**: Select, reposition, recolor, resize, or delete (`Del`/`Backspace`) existing annotations, including pasted images (`Ctrl+V`).
 - **Styling, Navigation & Persistence**: 8 color swatches plus a custom color picker, 4 stroke-size presets, `Ctrl + Wheel` cursor-centered zoom, `Ctrl + Drag` panning, full Undo/Redo (`Ctrl+Z`, `Ctrl+Y` / `Ctrl+Shift+Z`), and automatic persistence of your last-used tool, color, thickness, and text/shape options.

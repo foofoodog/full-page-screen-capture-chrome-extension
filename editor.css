@@ -365,6 +365,15 @@ main {
   background: #6d28d9;
 }
 
+#crop-cut {
+  background: #d97706;
+  color: #fff;
+}
+
+#crop-cut:hover {
+  background: #b45309;
+}
+
 #crop-delete {
   background: #dc2626;
   color: #fff;

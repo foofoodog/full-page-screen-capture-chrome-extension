@@ -324,10 +324,7 @@
     zoomFitBtn.addEventListener('click', function() { editor.setZoomMode('fit'); });
     zoom100Btn.addEventListener('click', function() { editor.setZoomMode('custom', 1); });
 
-    document.getElementById('crop-apply').addEventListener('click', function() { editor.applyCrop(); });
-    document.getElementById('crop-delete').addEventListener('click', function() { editor.deleteCropSelection(); });
-    document.getElementById('crop-cancel').addEventListener('click', function() { editor.cancelCrop(); });
-    document.getElementById('crop-copy').addEventListener('click', async function() {
+    async function copyCropSelection() {
         if (!navigator.clipboard || !window.ClipboardItem) {
             flashCopyLabel('Clipboard unsupported', false);
             return;
@@ -342,7 +339,30 @@
         } catch (err) {
             flashCopyLabel('Copy failed', false);
         }
-    });
+    }
+
+    async function cutCropSelection() {
+        if (!navigator.clipboard || !window.ClipboardItem) {
+            flashCopyLabel('Clipboard unsupported', false);
+            return;
+        }
+        try {
+            var blob = await editor.exportCropBlob();
+            await navigator.clipboard.write([
+                new ClipboardItem({ 'image/png': blob })
+            ]);
+            editor.deleteCropSelection();
+            flashCopyLabel('Cut!', true);
+        } catch (err) {
+            flashCopyLabel('Cut failed', false);
+        }
+    }
+
+    document.getElementById('crop-apply').addEventListener('click', function() { editor.applyCrop(); });
+    document.getElementById('crop-delete').addEventListener('click', function() { editor.deleteCropSelection(); });
+    document.getElementById('crop-cancel').addEventListener('click', function() { editor.cancelCrop(); });
+    document.getElementById('crop-copy').addEventListener('click', copyCropSelection);
+    document.getElementById('crop-cut').addEventListener('click', cutCropSelection);
 
     async function copyAnnotatedImage() {
         if (!navigator.clipboard || !window.ClipboardItem) {
@@ -442,7 +462,15 @@
         }
         if (mod && key === 'c') {
             e.preventDefault();
-            copyAnnotatedImage();
+            if (editor.cropRect) copyCropSelection();
+            else copyAnnotatedImage();
+            return;
+        }
+        if (mod && key === 'x') {
+            if (editor.cropRect) {
+                e.preventDefault();
+                cutCropSelection();
+            }
             return;
         }
         if (mod && key === 's') {
