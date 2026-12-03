@@ -90,11 +90,22 @@ window.CaptureAPI = (function() {
                     _filterScreenshots(
                         data.x, data.y, image.width, image.height, screenshots
                     ).forEach(function(screenshot) {
-                        screenshot.ctx.drawImage(
-                            image,
-                            data.x - screenshot.left,
-                            data.y - screenshot.top
-                        );
+                        var s = screenshot.scale || 1;
+                        if (s === 1) {
+                            screenshot.ctx.drawImage(
+                                image,
+                                data.x - screenshot.left,
+                                data.y - screenshot.top
+                            );
+                        } else {
+                            screenshot.ctx.drawImage(
+                                image,
+                                (data.x - screenshot.left) * s,
+                                (data.y - screenshot.top) * s,
+                                image.width * s,
+                                image.height * s
+                            );
+                        }
                     });
 
                     // send back log data for debugging (but keep it truthy to
@@ -113,52 +124,32 @@ window.CaptureAPI = (function() {
 
 
     function _initScreenshots(totalWidth, totalHeight) {
-        // Create and return an array of screenshot objects based
-        // on the `totalWidth` and `totalHeight` of the final image.
-        // We have to account for multiple canvases if too large,
-        // because Chrome won't generate an image otherwise.
-        //
-        var badSize = (totalHeight > MAX_PRIMARY_DIMENSION ||
-                       totalWidth > MAX_PRIMARY_DIMENSION ||
-                       totalHeight * totalWidth > MAX_AREA),
-            biggerWidth = totalWidth > totalHeight,
-            maxWidth = (!badSize ? totalWidth :
-                        (biggerWidth ? MAX_PRIMARY_DIMENSION : MAX_SECONDARY_DIMENSION)),
-            maxHeight = (!badSize ? totalHeight :
-                         (biggerWidth ? MAX_SECONDARY_DIMENSION : MAX_PRIMARY_DIMENSION)),
-            numCols = Math.ceil(totalWidth / maxWidth),
-            numRows = Math.ceil(totalHeight / maxHeight),
-            row, col, canvas, left, top;
-
-        var canvasIndex = 0;
-        var result = [];
-
-        for (row = 0; row < numRows; row++) {
-            for (col = 0; col < numCols; col++) {
-                canvas = document.createElement('canvas');
-                canvas.width = (col == numCols - 1 ? totalWidth % maxWidth || maxWidth :
-                                maxWidth);
-                canvas.height = (row == numRows - 1 ? totalHeight % maxHeight || maxHeight :
-                                 maxHeight);
-
-                left = col * maxWidth;
-                top = row * maxHeight;
-
-                result.push({
-                    canvas: canvas,
-                    ctx: canvas.getContext('2d'),
-                    index: canvasIndex,
-                    left: left,
-                    right: left + canvas.width,
-                    top: top,
-                    bottom: top + canvas.height
-                });
-
-                canvasIndex++;
-            }
+        // Fit the entire capture onto a single canvas within Chrome's dimension
+        // and area limits, downscaling proportionally only when necessary.
+        var scale = 1;
+        if (totalWidth > 0 && totalHeight > 0) {
+            scale = Math.min(
+                1,
+                MAX_PRIMARY_DIMENSION / totalWidth,
+                MAX_PRIMARY_DIMENSION / totalHeight,
+                Math.sqrt(MAX_AREA / (totalWidth * totalHeight))
+            );
         }
 
-        return result;
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.floor(totalWidth * scale));
+        canvas.height = Math.max(1, Math.floor(totalHeight * scale));
+
+        return [{
+            canvas: canvas,
+            ctx: canvas.getContext('2d'),
+            index: 0,
+            scale: scale,
+            left: 0,
+            right: totalWidth,
+            top: 0,
+            bottom: totalHeight
+        }];
     }
 
 

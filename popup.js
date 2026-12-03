@@ -179,14 +179,50 @@ chrome.storage.sync.get(DEFAULT_OPTIONS, function(options) {
 
         var filename = getFilename(tab.url);
 
-        CaptureAPI.captureToBlobs(
-            tab,
-            function(blobs) {
-                handleBlobs(blobs, filename, options);
-            },
-            errorHandler,
-            progress,
-            splitnotifier
-        );
+        function startCapture(restoreZoom) {
+            var restored = false;
+            function restore() {
+                if (!restored && typeof restoreZoom === 'number') {
+                    restored = true;
+                    chrome.tabs.setZoom(tab.id, restoreZoom, function() {
+                        void chrome.runtime.lastError;
+                    });
+                }
+            }
+
+            CaptureAPI.captureToBlobs(
+                tab,
+                function(blobs) {
+                    restore();
+                    handleBlobs(blobs, filename, options);
+                },
+                function(reason) {
+                    restore();
+                    errorHandler(reason);
+                },
+                progress,
+                splitnotifier
+            );
+        }
+
+        if (chrome.tabs.getZoom && chrome.tabs.setZoom) {
+            chrome.tabs.getZoom(tab.id, function(originalZoom) {
+                if (chrome.runtime.lastError || !originalZoom || originalZoom <= 1.01) {
+                    startCapture(null);
+                    return;
+                }
+                chrome.tabs.setZoom(tab.id, 1.0, function() {
+                    if (chrome.runtime.lastError) {
+                        startCapture(null);
+                        return;
+                    }
+                    window.setTimeout(function() {
+                        startCapture(originalZoom);
+                    }, 120);
+                });
+            });
+        } else {
+            startCapture(null);
+        }
     });
 });
