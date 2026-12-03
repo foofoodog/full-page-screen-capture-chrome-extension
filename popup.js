@@ -186,6 +186,13 @@ function splitnotifier(count) {
 //
 
 chrome.storage.sync.get(DEFAULT_OPTIONS, function(options) {
+    var subtitleEl = $('loading-subtitle');
+    if (subtitleEl) {
+        subtitleEl.textContent = (options.autoCopy && options.skipResultTab)
+            ? 'Scrolling and stitching the page. It will be copied to your clipboard when finished.'
+            : 'Scrolling and stitching the page. The editor will open automatically when finished.';
+    }
+
     chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
         var tab = tabs && tabs[0];
         if (!tab) {
