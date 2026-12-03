@@ -51,6 +51,7 @@
     var clearBtn = document.getElementById('clear-btn');
     var gridBtn = document.getElementById('grid-btn');
     var helpBtn = document.getElementById('help-btn');
+    var optionsBtn = document.getElementById('options-btn');
     var helpModal = document.getElementById('help-modal');
     var helpHeader = document.getElementById('help-header');
     var helpClose = document.getElementById('help-close');
@@ -365,6 +366,13 @@
 
     helpBtn.addEventListener('click', function() { toggleHelp(); });
     helpClose.addEventListener('click', function() { toggleHelp(false); });
+    optionsBtn.addEventListener('click', function() {
+        if (window.chrome && chrome.runtime && chrome.runtime.openOptionsPage) {
+            chrome.runtime.openOptionsPage();
+        } else {
+            window.open('options.html', '_blank');
+        }
+    });
 
     (function makeHelpDraggable() {
         var dragging = false;
