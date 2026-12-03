@@ -1,85 +1,153 @@
 <!DOCTYPE html>
 <html>
   <head>
-      <meta charset=utf-8>
-      <title>Full page screen catpure</title>
-      <!-- there are rendering bugs when styles aren't inline... -->
+      <meta charset="utf-8">
+      <title>Full Page Screen Capture</title>
       <style>
+* {
+    box-sizing: border-box;
+}
+
 body {
-    font: normal 12px/16px helvetica,aria,sans-serif;
+    margin: 0;
+    padding: 14px 16px;
+    background: #1e1e24;
+    color: #e4e4e7;
+    font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
-div,p { margin: 0; padding: 0; }
-
-.clr { overflow: hidden; }
-.left { float: left; }
-.right { float: right; }
-
-a {
-	color: #3681b3;
-	text-decoration: none;
-}
-a:hover { color: #265c80; }
-a:active { color: #000; }
 
 #wrap {
     width: 300px;
-    padding-top: 9px;
+}
+
+#wrap > div {
+    display: none;
+}
+
+#wrap > #loading {
+    display: block;
+}
+
+.status-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+
+.status-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 600;
+    color: #f4f4f5;
+}
+
+.spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid #3f3f4a;
+    border-top-color: #8b5cf6;
+    border-radius: 50%;
+    animation: spin 0.75s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+#percent {
     font-size: 12px;
-    color: #888;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: #a78bfa;
 }
 
-#wrap>div { display: none; }
-#wrap>#loading { display: block; }
-
-#loading .loader {
+.loader {
     position: relative;
-    border-top: 12px dashed #000;
-    height: 9px;
+    height: 8px;
+    border-radius: 999px;
+    background: #2d2d35;
+    overflow: hidden;
 }
 
-#loading .bar {
-    position: absolute;
-    top: -21px;
-    left: 0;
-    height: 30px;
+.bar {
+    height: 100%;
     width: 0%;
-    background: #fff url(loader.gif) scroll no-repeat center right;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #7c3aed, #a855f7);
+    transition: width 0.16s ease-out;
 }
-p { word-wrap: break-word; }
+
+.subtitle {
+    margin: 9px 0 0;
+    font-size: 12px;
+    color: #a1a1aa;
+}
+
+#copied {
+    color: #4ade80;
+    font-weight: 600;
+}
+
+.copied-actions {
+    margin-top: 10px;
+}
+
+#open-annotator {
+    padding: 6px 12px;
+    border: none;
+    border-radius: 5px;
+    background: #7c3aed;
+    color: #fff;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#open-annotator:hover {
+    background: #6d28d9;
+}
 
 .warning {
-    margin-top: 1em;
-    color: #aa8d3b;
-    font-style: italic;
-    font-weight: bold;
+    margin-top: 10px;
+    color: #fbbf24;
+    font-size: 12px;
 }
+
 .error {
-    margin-top: 1em;
-    font-weight: bold;
-    color: #b33;
+    color: #f87171;
+    font-size: 12px;
+    line-height: 1.5;
 }
+
 .error a {
-    color: #f75;
+    color: #93c5fd;
+    text-decoration: none;
+}
+
+.error a:hover {
+    text-decoration: underline;
 }
       </style>
   </head>
   <body>
       <div id="wrap">
           <div id="loading">
-              <div class="loader"><div class="bar" id="bar"></div></div>
-              <div class="clr">
-                  <br>
-                  <p>
-                      Screen capture in progress, your finished image will open in a
-                      new window once completed. Please wait for the progress bar to
-                      finish.
-                  </p>
+              <div class="status-row">
+                  <span class="status-title"><span class="spinner"></span>Capturing page...</span>
+                  <span id="percent">0%</span>
               </div>
+              <div class="loader"><div class="bar" id="bar"></div></div>
+              <p class="subtitle">
+                  Scrolling and stitching the page. The editor will open automatically when finished.
+              </p>
           </div>
-          <div id="copied" style="color: #2b7a3d; font-weight: bold; padding-bottom: 6px;">
+          <div id="copied">
               Screenshot copied to clipboard!
-              <div style="margin-top: 8px;">
-                  <button id="open-annotator" type="button" style="padding: 5px 10px; border: none; border-radius: 4px; background: #7c3aed; color: #fff; font: inherit; font-weight: 600; cursor: pointer;">Annotate Screenshot</button>
+              <div class="copied-actions">
+                  <button id="open-annotator" type="button">Annotate Screenshot</button>
               </div>
           </div>
           <div id="split-image" class="warning">
@@ -94,13 +162,8 @@ p { word-wrap: break-word; }
           </div>
           <div id="uh-oh" class="error">
               Uh oh, something went wrong! Try reloading the page,
-              verifying javascript is enabled,
+              verifying JavaScript is enabled,
               and running this again.
-              <br><br>
-              If the problem persists, please report the error in the
-              <a href="https://chrome.google.com/webstore/support/fdpohaocaechififmbbbbbknoalclacl?hl=en&gl=US#bug">Chrome webstore</a>.
-              Please include the URL you tried it on and the
-              version of Chrome.
           </div>
       </div>
 

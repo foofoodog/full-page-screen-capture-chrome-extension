@@ -155,7 +155,11 @@ function progress(complete) {
         show('loading');
     }
     else {
-        $('bar').style.width = parseInt(complete * 100, 10) + '%';
+        var pct = parseInt(complete * 100, 10) + '%';
+        $('bar').style.width = pct;
+        if ($('percent')) {
+            $('percent').textContent = pct;
+        }
     }
 }
 
