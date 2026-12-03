@@ -49,6 +49,7 @@
         this.isDraggingSelection = false;
         this.pendingTextPos = null;
         this.cropRect = null;
+        this.cropTargetIndex = -1;
         this.cropDragMode = null;
         this.cropDragStart = null;
         this.spaceDown = false;
@@ -72,6 +73,7 @@
         this.marqueeRect = null;
         this.stepCounter = 1;
         this.cropRect = null;
+        this.cropTargetIndex = -1;
 
         this.canvas.width = base.width;
         this.canvas.height = base.height;
@@ -89,11 +91,38 @@
         if (this.tool === 'crop' && tool !== 'crop') {
             this.cancelCrop();
         }
+
+        var preselectCrop = null;
+        var preselectTarget = -1;
+        if (tool === 'crop' && this.selectedIndices.length === 1 && this.baseSource) {
+            var idx = this.selectedIndices[0];
+            var ann = this.annotations[idx];
+            if (ann && ann.type === 'image') {
+                preselectTarget = idx;
+                preselectCrop = { x1: ann.x, y1: ann.y, x2: ann.x + ann.w, y2: ann.y + ann.h };
+            } else if (ann) {
+                var b = this._getBounds(ann);
+                preselectCrop = {
+                    x1: Math.max(0, b.x),
+                    y1: Math.max(0, b.y),
+                    x2: Math.min(this.baseSource.width, b.x + b.w),
+                    y2: Math.min(this.baseSource.height, b.y + b.h)
+                };
+            }
+        }
+
         this.tool = tool;
         this.selectedIndices = [];
         this.marqueeRect = null;
         this.canvas.className = 'tool-' + tool;
         this.canvas.style.cursor = '';
+
+        if (preselectCrop) {
+            this.cropTargetIndex = preselectTarget;
+            this.cropRect = preselectCrop;
+            this.cropBar.style.display = 'flex';
+        }
+
         this.render();
         this._notify();
     };
@@ -658,6 +687,7 @@
                     rect: Object.assign({}, this.cropRect)
                 };
             } else {
+                this.cropTargetIndex = -1;
                 this.cropDragMode = 'new';
                 this.cropDragStart = null;
                 this.cropRect = { x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
@@ -796,8 +826,17 @@
         }
 
         if (this.tool === 'crop' && this.cropRect) {
-            var cx = Math.max(0, Math.min(this.baseSource.width, pt.x));
-            var cy = Math.max(0, Math.min(this.baseSource.height, pt.y));
+            var minX = 0, minY = 0;
+            var maxX = this.baseSource.width, maxY = this.baseSource.height;
+            if (this.cropTargetIndex >= 0 && this.annotations[this.cropTargetIndex] && this.annotations[this.cropTargetIndex].type === 'image') {
+                var ta = this.annotations[this.cropTargetIndex];
+                minX = ta.x;
+                minY = ta.y;
+                maxX = ta.x + ta.w;
+                maxY = ta.y + ta.h;
+            }
+            var cx = Math.max(minX, Math.min(maxX, pt.x));
+            var cy = Math.max(minY, Math.min(maxY, pt.y));
             var mode = this.cropDragMode || 'new';
             if (mode === 'new') {
                 this.cropRect.x2 = cx;
@@ -972,6 +1011,50 @@
     AnnotationEditor.prototype.applyCrop = function() {
         if (!this.cropRect || !this.baseSource) return;
         var r = this._normalizeRect(this.cropRect);
+
+        if (this.cropTargetIndex >= 0 && this.annotations[this.cropTargetIndex] && this.annotations[this.cropTargetIndex].type === 'image') {
+            var targetIdx = this.cropTargetIndex;
+            var target = this.annotations[targetIdx];
+            var tx = Math.max(target.x, r.x);
+            var ty = Math.max(target.y, r.y);
+            var tw = Math.min(target.x + target.w, r.x + r.w) - tx;
+            var th = Math.min(target.y + target.h, r.y + r.h) - ty;
+            if (tw < 4 || th < 4) {
+                this.cancelCrop();
+                return;
+            }
+
+            this._pushUndo();
+            var srcW = target.img.naturalWidth || target.img.width;
+            var srcH = target.img.naturalHeight || target.img.height;
+            var sx = ((tx - target.x) / target.w) * srcW;
+            var sy = ((ty - target.y) / target.h) * srcH;
+            var sw = (tw / target.w) * srcW;
+            var sh = (th / target.h) * srcH;
+
+            var croppedEl = document.createElement('canvas');
+            croppedEl.width = Math.max(1, Math.round(sw));
+            croppedEl.height = Math.max(1, Math.round(sh));
+            croppedEl.getContext('2d').drawImage(target.img, sx, sy, sw, sh, 0, 0, croppedEl.width, croppedEl.height);
+
+            target.img = croppedEl;
+            target.x = tx;
+            target.y = ty;
+            target.w = tw;
+            target.h = th;
+
+            this.cropRect = null;
+            this.cropTargetIndex = -1;
+            this.cropBar.style.display = 'none';
+            this.tool = 'select';
+            this.selectedIndices = [targetIdx];
+            this.canvas.className = 'tool-select';
+            this.canvas.style.cursor = '';
+            this.render();
+            this._notify();
+            return;
+        }
+
         var x = Math.max(0, Math.round(r.x));
         var y = Math.max(0, Math.round(r.y));
         var w = Math.min(this.baseSource.width - x, Math.round(r.w));
@@ -1004,7 +1087,9 @@
 
     AnnotationEditor.prototype.cancelCrop = function() {
         this.cropRect = null;
+        this.cropTargetIndex = -1;
         this.cropBar.style.display = 'none';
+        this.canvas.style.cursor = '';
         this.render();
     };
 
