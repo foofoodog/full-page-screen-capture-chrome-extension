@@ -20,19 +20,15 @@ function hide(id) { $(id).style.display = 'none'; }
 
 
 function getFilename(contentURL) {
-    var name = (contentURL || '').split('?')[0].split('#')[0];
-    if (name) {
-        name = name
-            .replace(/^https?:\/\//, '')
-            .replace(/[^A-z0-9]+/g, '-')
-            .replace(/-+/g, '-')
-            .replace(/^[_\-]+/, '')
-            .replace(/[_\-]+$/, '');
-        name = '-' + name;
-    } else {
-        name = '';
-    }
-    return 'screencapture' + name + '-' + Date.now() + '.png';
+    var host = '';
+    try {
+        host = new URL(contentURL).hostname
+            .replace(/^www\./, '')
+            .replace(/[^A-Za-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '')
+            .slice(0, 30);
+    } catch (e) {}
+    return 'cap-' + (host ? host + '-' : '') + Date.now().toString(36) + '.png';
 }
 
 
