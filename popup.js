@@ -205,7 +205,6 @@ chrome.storage.sync.get(DEFAULT_OPTIONS, function(options) {
 
         function startCapture(restoreZoom) {
             var restored = false;
-            var finished = false;
             function restore() {
                 if (!restored && typeof restoreZoom === 'number') {
                     restored = true;
@@ -215,35 +214,13 @@ chrome.storage.sync.get(DEFAULT_OPTIONS, function(options) {
                 }
             }
 
-            var visibleBtn = $('capture-visible-btn');
-            if (visibleBtn) {
-                visibleBtn.onclick = function() {
-                    if (finished) return;
-                    finished = true;
-                    chrome.tabs.captureVisibleTab(null, { format: 'png' }, function(dataURI) {
-                        restore();
-                        if (chrome.runtime.lastError || !dataURI) {
-                            errorHandler(chrome.runtime.lastError ? chrome.runtime.lastError.message : 'captureVisibleTab failed');
-                            return;
-                        }
-                        fetch(dataURI).then(function(r) { return r.blob(); }).then(function(blob) {
-                            handleBlobs([blob], filename, options);
-                        }).catch(errorHandler);
-                    });
-                };
-            }
-
             CaptureAPI.captureToBlobs(
                 tab,
                 function(blobs) {
-                    if (finished) return;
-                    finished = true;
                     restore();
                     handleBlobs(blobs, filename, options);
                 },
                 function(reason) {
-                    if (finished) return;
-                    finished = true;
                     restore();
                     errorHandler(reason);
                 },
