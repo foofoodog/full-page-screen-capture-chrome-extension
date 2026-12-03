@@ -436,7 +436,8 @@
         n: 'step',
         u: 'ruler',
         x: 'crop',
-        f: 'bucket'
+        f: 'bucket',
+        e: 'eraser'
     };
 
     window.addEventListener('keydown', function(e) {

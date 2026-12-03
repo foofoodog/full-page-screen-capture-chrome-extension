@@ -486,6 +486,29 @@
 
         this.isDrawing = true;
 
+        if (this.tool === 'eraser') {
+            this._pushUndo();
+            var erasedBase = document.createElement('canvas');
+            erasedBase.width = this.baseSource.width;
+            erasedBase.height = this.baseSource.height;
+            var ectx = erasedBase.getContext('2d');
+            ectx.drawImage(this.baseSource, 0, 0);
+            ectx.strokeStyle = this.color;
+            ectx.fillStyle = this.color;
+            ectx.lineCap = 'round';
+            ectx.lineJoin = 'round';
+            ectx.lineWidth = Math.max(4, this.strokeSize * 2.5);
+            ectx.beginPath();
+            ectx.arc(pt.x, pt.y, ectx.lineWidth / 2, 0, Math.PI * 2);
+            ectx.fill();
+
+            this.baseSource = erasedBase;
+            this.eraserCtx = ectx;
+            this.eraserPrev = pt;
+            this.render();
+            return;
+        }
+
         if (this.tool === 'crop') {
             var cropHit = this.cropRect ? this._hitTestCrop(pt) : null;
             if (cropHit) {
@@ -548,6 +571,16 @@
         }
 
         if (!this.isDrawing) return;
+
+        if (this.tool === 'eraser' && this.eraserCtx && this.eraserPrev) {
+            this.eraserCtx.beginPath();
+            this.eraserCtx.moveTo(this.eraserPrev.x, this.eraserPrev.y);
+            this.eraserCtx.lineTo(pt.x, pt.y);
+            this.eraserCtx.stroke();
+            this.eraserPrev = pt;
+            this.render();
+            return;
+        }
 
         if (this.tool === 'crop' && this.cropRect) {
             var cx = Math.max(0, Math.min(this.baseSource.width, pt.x));
@@ -625,6 +658,13 @@
 
         if (!this.isDrawing) return;
         this.isDrawing = false;
+
+        if (this.tool === 'eraser') {
+            this.eraserCtx = null;
+            this.eraserPrev = null;
+            this._notify();
+            return;
+        }
 
         if (this.tool === 'crop') {
             if (this.cropRect) {
