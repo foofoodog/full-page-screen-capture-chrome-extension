@@ -525,6 +525,34 @@
             else editor.groupSelected();
             return;
         }
+        if (mod && key === 'd') {
+            if (editor.selectedIndices.length > 0) {
+                e.preventDefault();
+                editor.duplicateSelected();
+            }
+            return;
+        }
+        if (!mod && !e.altKey && (e.key === '[' || e.key === '{' || e.key === ']' || e.key === '}')) {
+            if (editor.selectedIndices.length > 0) {
+                e.preventDefault();
+                if (e.key === '{') editor.reorderSelected('back');
+                else if (e.key === '[') editor.reorderSelected('backward');
+                else if (e.key === '}') editor.reorderSelected('front');
+                else editor.reorderSelected('forward');
+            }
+            return;
+        }
+        if (!mod && !e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+            if (editor.selectedIndices.length > 0) {
+                e.preventDefault();
+                var step = e.shiftKey ? 10 : 1;
+                if (e.key === 'ArrowUp') editor.nudgeSelected(0, -step);
+                else if (e.key === 'ArrowDown') editor.nudgeSelected(0, step);
+                else if (e.key === 'ArrowLeft') editor.nudgeSelected(-step, 0);
+                else editor.nudgeSelected(step, 0);
+            }
+            return;
+        }
         if (e.key === 'Delete' || e.key === 'Backspace') {
             if (editor.cropRect) {
                 e.preventDefault();

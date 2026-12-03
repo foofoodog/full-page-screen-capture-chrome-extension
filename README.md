@@ -4,7 +4,7 @@ A Manifest V3 Chrome extension for capturing full-page screenshots and annotatin
 
 ## Features
 
-- **Full-Page Capture**: Temporarily sets browser zoom to 100% during capture (restoring your original zoom afterward) and stitches the entire webpage into a full-resolution PNG (`Alt+Shift+P` or click the extension icon). Extremely tall pages that exceed Chrome's canvas limits are proportionally downscaled to stay in a single image.
+- **Full-Page & Visible-Tab Capture**: Temporarily sets browser zoom to 100% during capture (restoring your original zoom afterward) and stitches the entire webpage into a full-resolution PNG (`Alt+Shift+P` or click the extension icon). Click **Visible Tab Only** in the popup to skip scrolling and grab only the current viewport. Extremely tall pages that exceed Chrome's canvas limits are proportionally downscaled to stay in a single image.
 - **Built-In Annotation Editor**: Opens directly after capture so you can mark up screenshots without leaving the browser.
 - **Annotation Tools**:
   - **Arrow (`A`)**: Directional arrows with filled arrowheads (hold `Shift` to snap to 45-degree angles; right-click for dashed style).
@@ -18,7 +18,7 @@ A Manifest V3 Chrome extension for capturing full-page screenshots and annotatin
   - **Crop (`X`)**: Drag to select a region, then press `Ctrl+C` to copy, `Ctrl+X` to cut, `Ctrl+Shift+X` to cut and float in place as a movable layer, `Delete` to remove, or `Enter` to crop (right-click **Crop** for **Fill on delete** to fill cut/deleted areas with the active color instead of transparent). With 1 pasted image selected, switching to Crop (`X`) crops that image in place.
   - **Bucket Fill (`F`)**: Click a transparent or solid region to flood-fill it with the active color.
   - **Eraser (`E`)**: Paints directly onto the base image using the active color without creating selectable annotation layers.
-  - **Select/Move (`V`)**: Click or drag a marquee to select elements (`Shift`+click to multi-select), move, recolor, resize, group (`Ctrl+G`), ungroup (`Ctrl+Shift+G`), or delete (`Del`/`Backspace`), including pasted images (`Ctrl+V`).
+  - **Select/Move (`V`)**: Click or drag a marquee to select elements (`Shift`+click to multi-select), move, nudge (`Arrow` keys, `Shift+Arrow` for 10px), resize via grab handles, duplicate (`Ctrl+D` or `Alt+Drag`), reorder z-order (`[` / `]`, `Shift+[` / `Shift+]`), recolor, group (`Ctrl+G`), ungroup (`Ctrl+Shift+G`), or delete (`Del`/`Backspace`), including pasted images (`Ctrl+V`).
 - **Styling, Navigation & Persistence**: 8 color swatches plus a custom color picker, 4 stroke-size presets, `Ctrl + Wheel` cursor-centered zoom, `Ctrl + Drag` panning, toggleable alignment grid (`G`), grid snapping & smart alignment guides (configurable in Extension Options), full Undo/Redo (`Ctrl+Z`, `Ctrl+Y` / `Ctrl+Shift+Z`), and automatic persistence of your last-used tool, color, thickness, and text/shape options.
 - **Copy & Paste Workflow**:
   - **Copy Image (`Ctrl+C`)**: Renders the screenshot and all annotations at full resolution and copies the PNG to your clipboard for immediate pasting.

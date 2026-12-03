@@ -47,6 +47,7 @@
         this.marqueeRect = null;
         this.dragOffset = null;
         this.isDraggingSelection = false;
+        this.resizeTarget = null;
         this.pendingTextPos = null;
         this.cropRect = null;
         this.cropTargetIndex = -1;
@@ -411,6 +412,115 @@
         this._notify();
     };
 
+    AnnotationEditor.prototype.nudgeSelected = function(dx, dy) {
+        if (!this.selectedIndices.length) return;
+        this._pushUndo();
+        for (var i = 0; i < this.selectedIndices.length; i++) {
+            var ann = this.annotations[this.selectedIndices[i]];
+            if (ann) this._moveAnnotation(ann, dx, dy);
+        }
+        this.render();
+        this._notify();
+    };
+
+    AnnotationEditor.prototype.duplicateSelected = function(offsetX, offsetY) {
+        if (!this.selectedIndices.length) return;
+        var ox = typeof offsetX === 'number' ? offsetX : 20;
+        var oy = typeof offsetY === 'number' ? offsetY : 20;
+        this._pushUndo();
+
+        var groupMap = {};
+        var newIndices = [];
+        for (var i = 0; i < this.selectedIndices.length; i++) {
+            var orig = this.annotations[this.selectedIndices[i]];
+            if (!orig) continue;
+            var clone = this._cloneAnnotations([orig])[0];
+            if (clone.groupId) {
+                if (!groupMap[clone.groupId]) {
+                    groupMap[clone.groupId] = 'g' + (this.nextGroupId++);
+                }
+                clone.groupId = groupMap[clone.groupId];
+            }
+            this._moveAnnotation(clone, ox, oy);
+            this.annotations.push(clone);
+            newIndices.push(this.annotations.length - 1);
+        }
+
+        this.selectedIndices = newIndices;
+        this.render();
+        this._notify();
+    };
+
+    AnnotationEditor.prototype.reorderSelected = function(direction) {
+        if (!this.selectedIndices.length || this.annotations.length < 2) return;
+        var selSet = {};
+        for (var i = 0; i < this.selectedIndices.length; i++) {
+            selSet[this.selectedIndices[i]] = true;
+        }
+
+        var nextList = this.annotations.slice();
+        var moved = false;
+
+        if (direction === 'front') {
+            var restFront = [];
+            var pickedFront = [];
+            for (var fi = 0; fi < nextList.length; fi++) {
+                if (selSet[fi]) pickedFront.push(nextList[fi]);
+                else restFront.push(nextList[fi]);
+            }
+            nextList = restFront.concat(pickedFront);
+            moved = true;
+        } else if (direction === 'back') {
+            var restBack = [];
+            var pickedBack = [];
+            for (var bi = 0; bi < nextList.length; bi++) {
+                if (selSet[bi]) pickedBack.push(nextList[bi]);
+                else restBack.push(nextList[bi]);
+            }
+            nextList = pickedBack.concat(restBack);
+            moved = true;
+        } else if (direction === 'forward') {
+            for (var u = nextList.length - 2; u >= 0; u--) {
+                if (selSet[u] && !selSet[u + 1]) {
+                    var tmpF = nextList[u];
+                    nextList[u] = nextList[u + 1];
+                    nextList[u + 1] = tmpF;
+                    delete selSet[u];
+                    selSet[u + 1] = true;
+                    moved = true;
+                }
+            }
+        } else if (direction === 'backward') {
+            for (var d = 1; d < nextList.length; d++) {
+                if (selSet[d] && !selSet[d - 1]) {
+                    var tmpB = nextList[d];
+                    nextList[d] = nextList[d - 1];
+                    nextList[d - 1] = tmpB;
+                    delete selSet[d];
+                    selSet[d - 1] = true;
+                    moved = true;
+                }
+            }
+        }
+
+        if (!moved) return;
+        this._pushUndo();
+        var pickedRefs = [];
+        for (var r = 0; r < this.selectedIndices.length; r++) {
+            pickedRefs.push(this.annotations[this.selectedIndices[r]]);
+        }
+        this.annotations = nextList;
+        var updatedIndices = [];
+        for (var ni = 0; ni < this.annotations.length; ni++) {
+            if (pickedRefs.indexOf(this.annotations[ni]) !== -1) {
+                updatedIndices.push(ni);
+            }
+        }
+        this.selectedIndices = updatedIndices;
+        this.render();
+        this._notify();
+    };
+
     AnnotationEditor.prototype._expandGroup = function(indices) {
         var set = {};
         var gids = {};
@@ -524,6 +634,9 @@
                 if (self.tool === 'crop' && self.cropRect && self.baseSource && !self.spaceDown) {
                     var hit = self._hitTestCrop(self._getImagePoint(e));
                     self.canvas.style.cursor = hit ? hit.cursor : '';
+                } else if (self.tool === 'select' && self.selectedIndices.length === 1 && self.baseSource && !(e.ctrlKey || e.metaKey)) {
+                    var elHit = self._hitTestElementHandle(self._getImagePoint(e));
+                    self.canvas.style.cursor = elHit ? elHit.cursor : '';
                 } else if (self.canvas.style.cursor) {
                     self.canvas.style.cursor = '';
                 }
@@ -569,6 +682,24 @@
         var pt = this._getImagePoint(e);
 
         if (this.tool === 'select') {
+            if (this.selectedIndices.length === 1) {
+                var handleHit = this._hitTestElementHandle(pt);
+                if (handleHit) {
+                    var tIdx = this.selectedIndices[0];
+                    var tAnn = this.annotations[tIdx];
+                    this._pushUndo();
+                    this.isDraggingSelection = true;
+                    this.resizeTarget = {
+                        index: tIdx,
+                        mode: handleHit.id,
+                        orig: this._cloneAnnotations([tAnn])[0]
+                    };
+                    this.render();
+                    this._notify();
+                    return;
+                }
+            }
+
             var hit = this._hitTest(pt.x, pt.y);
             var additive = e.shiftKey;
             if (hit >= 0) {
@@ -589,7 +720,11 @@
                 if (this.selectedIndices.indexOf(hit) === -1) {
                     this.selectedIndices = hitGroup;
                 }
-                this._pushUndo();
+                if (e.altKey) {
+                    this.duplicateSelected(0, 0);
+                } else {
+                    this._pushUndo();
+                }
                 this.isDraggingSelection = true;
                 this.dragOffset = { x: pt.x, y: pt.y };
                 this.dragStartPt = { x: pt.x, y: pt.y };
@@ -723,6 +858,60 @@
 
     AnnotationEditor.prototype._onMouseMove = function(e) {
         var pt = this._getImagePoint(e);
+
+        if (this.isDraggingSelection && this.resizeTarget) {
+            var rt = this.resizeTarget;
+            var orig = rt.orig;
+            var resized = this._cloneAnnotations([orig])[0];
+            var m = rt.mode;
+
+            if (orig.type === 'line' || orig.type === 'arrow' || orig.type === 'ruler') {
+                var anchorX = m === 'p1' ? orig.x2 : orig.x1;
+                var anchorY = m === 'p1' ? orig.y2 : orig.y1;
+                var nx = pt.x;
+                var ny = pt.y;
+                if (e.shiftKey) {
+                    var ang = Math.round(Math.atan2(ny - anchorY, nx - anchorX) / (Math.PI / 4)) * (Math.PI / 4);
+                    var rlen = Math.hypot(nx - anchorX, ny - anchorY);
+                    nx = anchorX + Math.cos(ang) * rlen;
+                    ny = anchorY + Math.sin(ang) * rlen;
+                }
+                if (m === 'p1') { resized.x1 = nx; resized.y1 = ny; }
+                else { resized.x2 = nx; resized.y2 = ny; }
+            } else if (orig.type === 'image') {
+                var x1 = orig.x, y1 = orig.y, x2 = orig.x + orig.w, y2 = orig.y + orig.h;
+                if (m.indexOf('w') !== -1) x1 = Math.min(x2 - 8, pt.x);
+                if (m.indexOf('e') !== -1) x2 = Math.max(x1 + 8, pt.x);
+                if (m.indexOf('n') !== -1) y1 = Math.min(y2 - 8, pt.y);
+                if (m.indexOf('s') !== -1) y2 = Math.max(y1 + 8, pt.y);
+                var nw = x2 - x1;
+                var nh = y2 - y1;
+                if (e.shiftKey && orig.w > 0 && orig.h > 0) {
+                    var ratio = orig.w / orig.h;
+                    if (m === 'n' || m === 's') nw = nh * ratio;
+                    else if (m === 'e' || m === 'w') nh = nw / ratio;
+                    else {
+                        if (nw / nh > ratio) nh = nw / ratio;
+                        else nw = nh * ratio;
+                    }
+                    if (m.indexOf('w') !== -1) x1 = x2 - nw;
+                    if (m.indexOf('n') !== -1) y1 = y2 - nh;
+                }
+                resized.x = x1; resized.y = y1; resized.w = nw; resized.h = nh;
+            } else {
+                var nr = this._normalizeRect(orig);
+                var rx1 = nr.x, ry1 = nr.y, rx2 = nr.x + nr.w, ry2 = nr.y + nr.h;
+                if (m.indexOf('w') !== -1) rx1 = pt.x;
+                if (m.indexOf('e') !== -1) rx2 = pt.x;
+                if (m.indexOf('n') !== -1) ry1 = pt.y;
+                if (m.indexOf('s') !== -1) ry2 = pt.y;
+                resized.x1 = rx1; resized.y1 = ry1; resized.x2 = rx2; resized.y2 = ry2;
+            }
+
+            this.annotations[rt.index] = resized;
+            this.render();
+            return;
+        }
 
         if (this.isDraggingSelection && this.marqueeRect) {
             this.marqueeRect.x2 = pt.x;
@@ -903,6 +1092,7 @@
     AnnotationEditor.prototype._onMouseUp = function() {
         if (this.isDraggingSelection) {
             this.isDraggingSelection = false;
+            this.resizeTarget = null;
             this.marqueeRect = null;
             this.dragOffset = null;
             this.dragStartPt = null;
@@ -1384,6 +1574,39 @@
         return -1;
     };
 
+    AnnotationEditor.prototype._getElementResizeHandles = function(ann) {
+        if (!ann) return [];
+        if (ann.type === 'line' || ann.type === 'arrow' || ann.type === 'ruler') {
+            return [
+                { id: 'p1', x: ann.x1, y: ann.y1, cursor: 'grab' },
+                { id: 'p2', x: ann.x2, y: ann.y2, cursor: 'grab' }
+            ];
+        }
+        if (ann.type === 'rect' || ann.type === 'ellipse' || ann.type === 'pixelate') {
+            var nr = this._normalizeRect(ann);
+            return this._getCropHandles(nr);
+        }
+        if (ann.type === 'image') {
+            return this._getCropHandles({ x: ann.x, y: ann.y, w: ann.w, h: ann.h });
+        }
+        return [];
+    };
+
+    AnnotationEditor.prototype._hitTestElementHandle = function(pt) {
+        if (this.selectedIndices.length !== 1) return null;
+        var ann = this.annotations[this.selectedIndices[0]];
+        var handles = this._getElementResizeHandles(ann);
+        if (!handles.length) return null;
+        var tol = 10 / (this.zoom || 1);
+        for (var i = 0; i < handles.length; i++) {
+            var h = handles[i];
+            if (Math.abs(pt.x - h.x) <= tol && Math.abs(pt.y - h.y) <= tol) {
+                return h;
+            }
+        }
+        return null;
+    };
+
     AnnotationEditor.prototype._getCropHandles = function(cr) {
         var mx = cr.x + cr.w / 2;
         var my = cr.y + cr.h / 2;
@@ -1479,6 +1702,22 @@
                 if (!selAnn) continue;
                 var b = this._getBounds(selAnn);
                 ctx.strokeRect(b.x, b.y, b.w, b.h);
+            }
+            if (this.selectedIndices.length === 1 && this.tool === 'select') {
+                var elHandles = this._getElementResizeHandles(this.annotations[this.selectedIndices[0]]);
+                if (elHandles.length) {
+                    var ehs = Math.max(6, 8 / this.zoom);
+                    var ehalf = ehs / 2;
+                    ctx.fillStyle = '#ffffff';
+                    ctx.strokeStyle = '#7c3aed';
+                    ctx.setLineDash([]);
+                    ctx.lineWidth = Math.max(1.5, 1.5 / this.zoom);
+                    for (var ehi = 0; ehi < elHandles.length; ehi++) {
+                        var eh = elHandles[ehi];
+                        ctx.fillRect(eh.x - ehalf, eh.y - ehalf, ehs, ehs);
+                        ctx.strokeRect(eh.x - ehalf, eh.y - ehalf, ehs, ehs);
+                    }
+                }
             }
             if (this.selectedIndices.length > 1) {
                 var gb = this._getSelectionBounds();

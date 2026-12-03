@@ -110,6 +110,29 @@ body {
     background: #6d28d9;
 }
 
+.visible-actions {
+    margin-top: 10px;
+    display: flex;
+    justify-content: flex-end;
+}
+
+#capture-visible-btn {
+    padding: 4px 9px;
+    border: 1px solid #3f3f4a;
+    border-radius: 4px;
+    background: #27272f;
+    color: #d4d4d8;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#capture-visible-btn:hover {
+    background: #3f3f4a;
+    color: #fff;
+}
+
 .warning {
     margin-top: 10px;
     color: #fbbf24;
@@ -143,6 +166,9 @@ body {
               <p class="subtitle" id="loading-subtitle">
                   Scrolling and stitching the page...
               </p>
+              <div class="visible-actions">
+                  <button id="capture-visible-btn" type="button" title="Skip scrolling and capture only the visible viewport">Visible Tab Only</button>
+              </div>
           </div>
           <div id="copied">
               Screenshot copied to clipboard!
