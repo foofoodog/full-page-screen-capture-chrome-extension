@@ -15,17 +15,14 @@
     var textOverlay = document.getElementById('text-overlay');
     var textInput = document.getElementById('text-input');
     var cropBar = document.getElementById('crop-bar');
-    var hintBar = document.getElementById('hint-bar');
 
     if (window.chrome && chrome.storage && chrome.storage.sync) {
         chrome.storage.sync.get({
-            showHintBar: true,
             showGrid: false,
             gridSize: 20,
             snapToGrid: false,
             showAlignGuides: true
         }, function(opts) {
-            if (hintBar) hintBar.style.display = opts.showHintBar ? 'block' : 'none';
             editor.setGridOptions({
                 showGrid: opts.showGrid,
                 gridSize: opts.gridSize,
@@ -35,9 +32,6 @@
         });
         chrome.storage.onChanged.addListener(function(changes, area) {
             if (area !== 'sync') return;
-            if (hintBar && changes.showHintBar) {
-                hintBar.style.display = changes.showHintBar.newValue ? 'block' : 'none';
-            }
             var gridPatch = {};
             if (changes.showGrid) gridPatch.showGrid = changes.showGrid.newValue;
             if (changes.gridSize) gridPatch.gridSize = changes.gridSize.newValue;
@@ -56,6 +50,10 @@
     var ungroupBtn = document.getElementById('ungroup-btn');
     var clearBtn = document.getElementById('clear-btn');
     var gridBtn = document.getElementById('grid-btn');
+    var helpBtn = document.getElementById('help-btn');
+    var helpModal = document.getElementById('help-modal');
+    var helpHeader = document.getElementById('help-header');
+    var helpClose = document.getElementById('help-close');
     var zoomFitBtn = document.getElementById('zoom-fit');
     var zoom100Btn = document.getElementById('zoom-100');
     var customColorInput = document.getElementById('custom-color');
@@ -359,6 +357,43 @@
     }
     gridBtn.addEventListener('click', toggleGrid);
 
+    function toggleHelp(force) {
+        var open = typeof force === 'boolean' ? force : helpModal.style.display !== 'flex';
+        helpModal.style.display = open ? 'flex' : 'none';
+        helpBtn.classList.toggle('active', open);
+    }
+
+    helpBtn.addEventListener('click', function() { toggleHelp(); });
+    helpClose.addEventListener('click', function() { toggleHelp(false); });
+
+    (function makeHelpDraggable() {
+        var dragging = false;
+        var startX = 0, startY = 0, origLeft = 0, origTop = 0;
+        helpHeader.addEventListener('mousedown', function(e) {
+            if (e.target === helpClose) return;
+            e.preventDefault();
+            var rect = helpModal.getBoundingClientRect();
+            helpModal.style.left = rect.left + 'px';
+            helpModal.style.top = rect.top + 'px';
+            helpModal.style.right = 'auto';
+            dragging = true;
+            startX = e.clientX;
+            startY = e.clientY;
+            origLeft = rect.left;
+            origTop = rect.top;
+        });
+        window.addEventListener('mousemove', function(e) {
+            if (!dragging) return;
+            var nx = Math.max(8, Math.min(window.innerWidth - helpModal.offsetWidth - 8, origLeft + (e.clientX - startX)));
+            var ny = Math.max(8, Math.min(window.innerHeight - helpModal.offsetHeight - 8, origTop + (e.clientY - startY)));
+            helpModal.style.left = nx + 'px';
+            helpModal.style.top = ny + 'px';
+        });
+        window.addEventListener('mouseup', function() {
+            dragging = false;
+        });
+    })();
+
     document.getElementById('zoom-out').addEventListener('click', function() { editor.adjustZoom(-0.2); });
     document.getElementById('zoom-in').addEventListener('click', function() { editor.adjustZoom(0.2); });
     zoomFitBtn.addEventListener('click', function() { editor.setZoomMode('fit'); });
@@ -487,6 +522,10 @@
         var key = e.key.toLowerCase();
         var mod = e.ctrlKey || e.metaKey;
 
+        if (e.key === 'Escape' && helpModal.style.display === 'flex') {
+            toggleHelp(false);
+            return;
+        }
         if (e.key === 'Escape' && popover.style.display === 'flex') {
             closeToolOptions();
             return;
@@ -573,6 +612,11 @@
         if (e.key === 'Escape' && editor.cropRect) {
             e.preventDefault();
             editor.cancelCrop();
+            return;
+        }
+        if (!mod && !e.altKey && e.key === '?') {
+            e.preventDefault();
+            toggleHelp();
             return;
         }
         if (!mod && !e.altKey && key === 'g') {

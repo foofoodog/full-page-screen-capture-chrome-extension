@@ -313,7 +313,7 @@ header::-webkit-scrollbar {
 }
 
 main {
-  padding: 20px 20px 56px;
+  padding: 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -529,24 +529,88 @@ main {
   font-size: 14px;
 }
 
-#hint-bar {
+#help-modal {
   position: fixed;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 90;
-  max-width: calc(100vw - 32px);
-  padding: 6px 14px;
+  top: 64px;
+  right: 20px;
+  z-index: 200;
+  display: none;
+  flex-direction: column;
+  width: 440px;
+  max-width: calc(100vw - 24px);
+  background: #232329;
   border: 1px solid #3f3f4a;
   border-radius: 8px;
-  background: rgba(24, 24, 27, 0.9);
-  backdrop-filter: blur(6px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+}
+
+#help-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: #2d2d35;
+  border-bottom: 1px solid #3f3f4a;
+  font-weight: 700;
+  font-size: 12.5px;
+  color: #f4f4f5;
+  cursor: move;
+}
+
+#help-close {
+  border: none;
+  background: transparent;
+  color: #a1a1aa;
+  font-size: 18px;
+  line-height: 1;
+  padding: 0 4px;
+  cursor: pointer;
+}
+
+#help-close:hover {
+  color: #fff;
+}
+
+#help-body {
+  padding: 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 12px;
+  color: #d4d4d8;
+}
+
+.help-heading {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #a78bfa;
+  margin-bottom: 4px;
+}
+
+.help-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 12px;
+}
+
+#help-body kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  border: 1px solid #4b4b57;
+  border-radius: 3px;
+  background: #18181b;
+  color: #f4f4f5;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+}
+
+.help-note {
+  padding-top: 6px;
+  border-top: 1px solid #383842;
   color: #a1a1aa;
   font-size: 11.5px;
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  pointer-events: none;
+  line-height: 1.45;
 }

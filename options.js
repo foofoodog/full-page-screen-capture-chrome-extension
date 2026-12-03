@@ -1,7 +1,6 @@
 var DEFAULT_OPTIONS = {
     autoCopy: true,
     skipResultTab: false,
-    showHintBar: true,
     showGrid: false,
     gridSize: 20,
     snapToGrid: false,
@@ -10,7 +9,6 @@ var DEFAULT_OPTIONS = {
 
 var autoCopyEl = document.getElementById('autoCopy');
 var openResultTabEl = document.getElementById('openResultTab');
-var showHintBarEl = document.getElementById('showHintBar');
 var showGridEl = document.getElementById('showGrid');
 var gridSizeEl = document.getElementById('gridSize');
 var snapToGridEl = document.getElementById('snapToGrid');
@@ -32,7 +30,6 @@ function saveOptions() {
     chrome.storage.sync.set({
         autoCopy: autoCopyEl.checked,
         skipResultTab: !openResultTabEl.checked,
-        showHintBar: showHintBarEl.checked,
         showGrid: showGridEl.checked,
         gridSize: parsedGrid,
         snapToGrid: snapToGridEl.checked,
@@ -48,7 +45,6 @@ function saveOptions() {
 chrome.storage.sync.get(DEFAULT_OPTIONS, function(options) {
     autoCopyEl.checked = options.autoCopy;
     openResultTabEl.checked = !options.skipResultTab;
-    showHintBarEl.checked = options.showHintBar;
     showGridEl.checked = options.showGrid;
     gridSizeEl.value = options.gridSize;
     snapToGridEl.checked = options.snapToGrid;
@@ -58,7 +54,6 @@ chrome.storage.sync.get(DEFAULT_OPTIONS, function(options) {
 
 autoCopyEl.addEventListener('change', saveOptions);
 openResultTabEl.addEventListener('change', saveOptions);
-showHintBarEl.addEventListener('change', saveOptions);
 showGridEl.addEventListener('change', saveOptions);
 gridSizeEl.addEventListener('change', saveOptions);
 snapToGridEl.addEventListener('change', saveOptions);
