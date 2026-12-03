@@ -573,12 +573,10 @@
             }
             return;
         }
-        if (!mod && !e.altKey && (e.key === '[' || e.key === '{' || e.key === ']' || e.key === '}')) {
+        if (!mod && !e.altKey && !e.shiftKey && (e.key === '[' || e.key === ']')) {
             if (editor.selectedIndices.length > 0) {
                 e.preventDefault();
-                if (e.key === '{') editor.reorderSelected('back');
-                else if (e.key === '[') editor.reorderSelected('backward');
-                else if (e.key === '}') editor.reorderSelected('front');
+                if (e.key === '[') editor.reorderSelected('backward');
                 else editor.reorderSelected('forward');
             }
             return;
