@@ -42,7 +42,9 @@
 
         this.isDrawing = false;
         this.draft = null;
-        this.selectedIndex = -1;
+        this.selectedIndices = [];
+        this.nextGroupId = 1;
+        this.marqueeRect = null;
         this.dragOffset = null;
         this.isDraggingSelection = false;
         this.pendingTextPos = null;
@@ -66,7 +68,8 @@
         this.annotations = [];
         this.undoStack = [];
         this.redoStack = [];
-        this.selectedIndex = -1;
+        this.selectedIndices = [];
+        this.marqueeRect = null;
         this.stepCounter = 1;
         this.cropRect = null;
 
@@ -87,20 +90,35 @@
             this.cancelCrop();
         }
         this.tool = tool;
-        this.selectedIndex = -1;
+        this.selectedIndices = [];
+        this.marqueeRect = null;
         this.canvas.className = 'tool-' + tool;
         this.canvas.style.cursor = '';
         this.render();
         this._notify();
     };
 
+    AnnotationEditor.prototype._applyToSelected = function(fn, filterFn) {
+        var targets = [];
+        for (var i = 0; i < this.selectedIndices.length; i++) {
+            var idx = this.selectedIndices[i];
+            var ann = this.annotations[idx];
+            if (ann && (!filterFn || filterFn(ann))) {
+                targets.push(ann);
+            }
+        }
+        if (!targets.length) return false;
+        this._pushUndo();
+        for (var j = 0; j < targets.length; j++) {
+            fn(targets[j]);
+        }
+        this.render();
+        return true;
+    };
+
     AnnotationEditor.prototype.setColor = function(color) {
         this.color = color;
-        if (this.selectedIndex >= 0 && this.annotations[this.selectedIndex]) {
-            this._pushUndo();
-            this.annotations[this.selectedIndex].color = color;
-            this.render();
-        }
+        this._applyToSelected(function(ann) { ann.color = color; });
         if (this.pendingTextPos) {
             this.textInput.style.color = color;
         }
@@ -108,20 +126,12 @@
 
     AnnotationEditor.prototype.setStrokeSize = function(size) {
         this.strokeSize = size;
-        if (this.selectedIndex >= 0 && this.annotations[this.selectedIndex]) {
-            this._pushUndo();
-            this.annotations[this.selectedIndex].size = size;
-            this.render();
-        }
+        this._applyToSelected(function(ann) { ann.size = size; });
     };
 
     AnnotationEditor.prototype.setFontFamily = function(fontFamily) {
         this.fontFamily = fontFamily;
-        if (this.selectedIndex >= 0 && this.annotations[this.selectedIndex] && this.annotations[this.selectedIndex].type === 'text') {
-            this._pushUndo();
-            this.annotations[this.selectedIndex].fontFamily = fontFamily;
-            this.render();
-        }
+        this._applyToSelected(function(ann) { ann.fontFamily = fontFamily; }, function(ann) { return ann.type === 'text'; });
         if (this.pendingTextPos) {
             this.textInput.style.fontFamily = fontFamily;
         }
@@ -129,11 +139,7 @@
 
     AnnotationEditor.prototype.setFontSize = function(fontSize) {
         this.fontSize = fontSize;
-        if (this.selectedIndex >= 0 && this.annotations[this.selectedIndex] && this.annotations[this.selectedIndex].type === 'text') {
-            this._pushUndo();
-            this.annotations[this.selectedIndex].fontSize = fontSize;
-            this.render();
-        }
+        this._applyToSelected(function(ann) { ann.fontSize = fontSize; }, function(ann) { return ann.type === 'text'; });
         if (this.pendingTextPos) {
             this.textInput.style.fontSize = Math.max(12, Math.round(fontSize * this.zoom)) + 'px';
         }
@@ -141,41 +147,25 @@
 
     AnnotationEditor.prototype.setTextBg = function(textBg) {
         this.textBg = textBg;
-        if (this.selectedIndex >= 0 && this.annotations[this.selectedIndex] && this.annotations[this.selectedIndex].type === 'text') {
-            this._pushUndo();
-            this.annotations[this.selectedIndex].textBg = textBg;
-            this.render();
-        }
+        this._applyToSelected(function(ann) { ann.textBg = textBg; }, function(ann) { return ann.type === 'text'; });
         this._notify();
     };
 
     AnnotationEditor.prototype.setDashed = function(dashed) {
         this.dashed = dashed;
-        if (this.selectedIndex >= 0 && this.annotations[this.selectedIndex]) {
-            this._pushUndo();
-            this.annotations[this.selectedIndex].dashed = dashed;
-            this.render();
-        }
+        this._applyToSelected(function(ann) { ann.dashed = dashed; });
         this._notify();
     };
 
     AnnotationEditor.prototype.setFillMode = function(fillMode) {
         this.fillMode = fillMode;
-        if (this.selectedIndex >= 0 && this.annotations[this.selectedIndex]) {
-            this._pushUndo();
-            this.annotations[this.selectedIndex].fillMode = fillMode;
-            this.render();
-        }
+        this._applyToSelected(function(ann) { ann.fillMode = fillMode; });
         this._notify();
     };
 
     AnnotationEditor.prototype.setRulerUnit = function(unit) {
         this.rulerUnit = unit;
-        if (this.selectedIndex >= 0 && this.annotations[this.selectedIndex] && this.annotations[this.selectedIndex].type === 'ruler') {
-            this._pushUndo();
-            this.annotations[this.selectedIndex].unit = unit;
-            this.render();
-        }
+        this._applyToSelected(function(ann) { ann.unit = unit; }, function(ann) { return ann.type === 'ruler'; });
         this._notify();
     };
 
@@ -221,7 +211,7 @@
             img: img
         });
         this.tool = 'select';
-        this.selectedIndex = this.annotations.length - 1;
+        this.selectedIndices = [this.annotations.length - 1];
         this.canvas.className = 'tool-select';
         this.render();
         this._notify();
@@ -311,7 +301,8 @@
         this.baseSource = snap.baseSource;
         this.annotations = snap.annotations;
         this.stepCounter = snap.stepCounter;
-        this.selectedIndex = -1;
+        this.selectedIndices = [];
+        this.marqueeRect = null;
         this.cropRect = null;
         this.cropBar.style.display = 'none';
         if (this.canvas.width !== this.baseSource.width || this.canvas.height !== this.baseSource.height) {
@@ -327,19 +318,92 @@
         if (!this.annotations.length) return;
         this._pushUndo();
         this.annotations = [];
-        this.selectedIndex = -1;
+        this.selectedIndices = [];
+        this.marqueeRect = null;
         this.stepCounter = 1;
         this.render();
         this._notify();
     };
 
     AnnotationEditor.prototype.deleteSelected = function() {
-        if (this.selectedIndex < 0 || this.selectedIndex >= this.annotations.length) return;
+        if (!this.selectedIndices.length) return;
         this._pushUndo();
-        this.annotations.splice(this.selectedIndex, 1);
-        this.selectedIndex = -1;
+        var sorted = this.selectedIndices.slice().sort(function(a, b) { return b - a; });
+        for (var i = 0; i < sorted.length; i++) {
+            if (sorted[i] >= 0 && sorted[i] < this.annotations.length) {
+                this.annotations.splice(sorted[i], 1);
+            }
+        }
+        this.selectedIndices = [];
         this.render();
         this._notify();
+    };
+
+    AnnotationEditor.prototype.groupSelected = function() {
+        if (this.selectedIndices.length < 2) return;
+        this._pushUndo();
+        var gid = 'g' + (this.nextGroupId++);
+        for (var i = 0; i < this.selectedIndices.length; i++) {
+            var ann = this.annotations[this.selectedIndices[i]];
+            if (ann) ann.groupId = gid;
+        }
+        this.render();
+        this._notify();
+    };
+
+    AnnotationEditor.prototype.ungroupSelected = function() {
+        var hasGroup = false;
+        for (var i = 0; i < this.selectedIndices.length; i++) {
+            var ann = this.annotations[this.selectedIndices[i]];
+            if (ann && ann.groupId) {
+                hasGroup = true;
+                break;
+            }
+        }
+        if (!hasGroup) return;
+        this._pushUndo();
+        for (var j = 0; j < this.selectedIndices.length; j++) {
+            var a = this.annotations[this.selectedIndices[j]];
+            if (a) delete a.groupId;
+        }
+        this.render();
+        this._notify();
+    };
+
+    AnnotationEditor.prototype._expandGroup = function(indices) {
+        var set = {};
+        var gids = {};
+        for (var i = 0; i < indices.length; i++) {
+            var idx = indices[i];
+            if (idx >= 0 && idx < this.annotations.length) {
+                set[idx] = true;
+                if (this.annotations[idx].groupId) {
+                    gids[this.annotations[idx].groupId] = true;
+                }
+            }
+        }
+        for (var j = 0; j < this.annotations.length; j++) {
+            if (this.annotations[j].groupId && gids[this.annotations[j].groupId]) {
+                set[j] = true;
+            }
+        }
+        return Object.keys(set).map(Number).sort(function(a, b) { return a - b; });
+    };
+
+    AnnotationEditor.prototype._getSelectionBounds = function() {
+        if (!this.selectedIndices.length) return null;
+        var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (var i = 0; i < this.selectedIndices.length; i++) {
+            var ann = this.annotations[this.selectedIndices[i]];
+            if (!ann) continue;
+            var b = this._getBounds(ann);
+            if (b.x < minX) minX = b.x;
+            if (b.y < minY) minY = b.y;
+            if (b.x + b.w > maxX) maxX = b.x + b.w;
+            if (b.y + b.h > maxY) maxY = b.y + b.h;
+        }
+        if (minX === Infinity) return null;
+        return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
     };
 
     AnnotationEditor.prototype._bindEvents = function() {
@@ -465,15 +529,51 @@
 
         if (this.tool === 'select') {
             var hit = this._hitTest(pt.x, pt.y);
-            this.selectedIndex = hit;
+            var additive = e.ctrlKey || e.metaKey || e.shiftKey;
             if (hit >= 0) {
+                var hitGroup = this._expandGroup([hit]);
+                if (additive) {
+                    var alreadySelected = this.selectedIndices.indexOf(hit) !== -1;
+                    if (alreadySelected) {
+                        this.selectedIndices = this.selectedIndices.filter(function(idx) {
+                            return hitGroup.indexOf(idx) === -1;
+                        });
+                    } else {
+                        this.selectedIndices = this._expandGroup(this.selectedIndices.concat(hitGroup));
+                    }
+                    this.render();
+                    this._notify();
+                    return;
+                }
+                if (this.selectedIndices.indexOf(hit) === -1) {
+                    this.selectedIndices = hitGroup;
+                }
                 this._pushUndo();
                 this.isDraggingSelection = true;
                 this.dragOffset = { x: pt.x, y: pt.y };
                 this.dragStartPt = { x: pt.x, y: pt.y };
-                this.dragStartAnn = this._cloneAnnotations([this.annotations[hit]])[0];
-                this.dragStartBounds = this._getBounds(this.annotations[hit]);
+                this.dragStartMap = {};
+                for (var si = 0; si < this.selectedIndices.length; si++) {
+                    var sIdx = this.selectedIndices[si];
+                    if (this.annotations[sIdx]) {
+                        this.dragStartMap[sIdx] = this._cloneAnnotations([this.annotations[sIdx]])[0];
+                    }
+                }
+                this.dragStartBounds = this._getSelectionBounds();
                 this.activeGuides = null;
+            } else {
+                if (!additive) {
+                    this.selectedIndices = [];
+                }
+                this.marqueeRect = {
+                    x1: pt.x,
+                    y1: pt.y,
+                    x2: pt.x,
+                    y2: pt.y,
+                    additive: additive,
+                    baseSelection: this.selectedIndices.slice()
+                };
+                this.isDraggingSelection = true;
             }
             this.render();
             this._notify();
@@ -582,7 +682,24 @@
     AnnotationEditor.prototype._onMouseMove = function(e) {
         var pt = this._getImagePoint(e);
 
-        if (this.isDraggingSelection && this.selectedIndex >= 0 && this.dragStartAnn && this.dragStartBounds) {
+        if (this.isDraggingSelection && this.marqueeRect) {
+            this.marqueeRect.x2 = pt.x;
+            this.marqueeRect.y2 = pt.y;
+            var mr = this._normalizeRect(this.marqueeRect);
+            var hits = [];
+            for (var mi = 0; mi < this.annotations.length; mi++) {
+                var mb = this._getBounds(this.annotations[mi]);
+                if (mr.x < mb.x + mb.w && mr.x + mr.w > mb.x && mr.y < mb.y + mb.h && mr.y + mr.h > mb.y) {
+                    hits.push(mi);
+                }
+            }
+            var combined = this.marqueeRect.additive ? this.marqueeRect.baseSelection.concat(hits) : hits;
+            this.selectedIndices = this._expandGroup(combined);
+            this.render();
+            return;
+        }
+
+        if (this.isDraggingSelection && this.selectedIndices.length && this.dragStartMap && this.dragStartBounds) {
             var rawDx = pt.x - this.dragStartPt.x;
             var rawDy = pt.y - this.dragStartPt.y;
             var sb = this.dragStartBounds;
@@ -604,7 +721,7 @@
                 var bestDy = null;
 
                 for (var ai = 0; ai < this.annotations.length; ai++) {
-                    if (ai === this.selectedIndex) continue;
+                    if (this.selectedIndices.indexOf(ai) !== -1) continue;
                     var ob = this._getBounds(this.annotations[ai]);
                     var obX = [ob.x, ob.x + ob.w / 2, ob.x + ob.w];
                     var obY = [ob.y, ob.y + ob.h / 2, ob.y + ob.h];
@@ -640,9 +757,16 @@
             }
 
             this.activeGuides = (guidesX.length || guidesY.length) ? { x: guidesX, y: guidesY } : null;
-            var moved = this._cloneAnnotations([this.dragStartAnn])[0];
-            this._moveAnnotation(moved, targetX - sb.x, targetY - sb.y);
-            this.annotations[this.selectedIndex] = moved;
+            var moveDx = targetX - sb.x;
+            var moveDy = targetY - sb.y;
+            for (var ki = 0; ki < this.selectedIndices.length; ki++) {
+                var kIdx = this.selectedIndices[ki];
+                if (this.dragStartMap[kIdx]) {
+                    var moved = this._cloneAnnotations([this.dragStartMap[kIdx]])[0];
+                    this._moveAnnotation(moved, moveDx, moveDy);
+                    this.annotations[kIdx] = moved;
+                }
+            }
             this.render();
             return;
         }
@@ -728,9 +852,10 @@
     AnnotationEditor.prototype._onMouseUp = function() {
         if (this.isDraggingSelection) {
             this.isDraggingSelection = false;
+            this.marqueeRect = null;
             this.dragOffset = null;
             this.dragStartPt = null;
-            this.dragStartAnn = null;
+            this.dragStartMap = null;
             this.dragStartBounds = null;
             this.activeGuides = null;
             this.render();
@@ -1180,13 +1305,37 @@
             ctx.restore();
         }
 
-        if (showOverlays && this.selectedIndex >= 0 && this.annotations[this.selectedIndex]) {
-            var b = this._getBounds(this.annotations[this.selectedIndex]);
+        if (showOverlays && this.selectedIndices.length) {
             ctx.save();
             ctx.strokeStyle = '#8b5cf6';
             ctx.lineWidth = Math.max(2, 2 / this.zoom);
             ctx.setLineDash([6 / this.zoom, 4 / this.zoom]);
-            ctx.strokeRect(b.x, b.y, b.w, b.h);
+            for (var si = 0; si < this.selectedIndices.length; si++) {
+                var selAnn = this.annotations[this.selectedIndices[si]];
+                if (!selAnn) continue;
+                var b = this._getBounds(selAnn);
+                ctx.strokeRect(b.x, b.y, b.w, b.h);
+            }
+            if (this.selectedIndices.length > 1) {
+                var gb = this._getSelectionBounds();
+                if (gb) {
+                    ctx.strokeStyle = '#a78bfa';
+                    ctx.setLineDash([3 / this.zoom, 3 / this.zoom]);
+                    ctx.strokeRect(gb.x - 4 / this.zoom, gb.y - 4 / this.zoom, gb.w + 8 / this.zoom, gb.h + 8 / this.zoom);
+                }
+            }
+            ctx.restore();
+        }
+
+        if (showOverlays && this.marqueeRect) {
+            var mr = this._normalizeRect(this.marqueeRect);
+            ctx.save();
+            ctx.fillStyle = 'rgba(139, 92, 246, 0.14)';
+            ctx.strokeStyle = '#8b5cf6';
+            ctx.lineWidth = Math.max(1.5, 1.5 / this.zoom);
+            ctx.setLineDash([5 / this.zoom, 3 / this.zoom]);
+            ctx.fillRect(mr.x, mr.y, mr.w, mr.h);
+            ctx.strokeRect(mr.x, mr.y, mr.w, mr.h);
             ctx.restore();
         }
 
@@ -1596,6 +1745,14 @@
     };
 
     AnnotationEditor.prototype._notify = function() {
+        var canUngroup = false;
+        for (var i = 0; i < this.selectedIndices.length; i++) {
+            var a = this.annotations[this.selectedIndices[i]];
+            if (a && a.groupId) {
+                canUngroup = true;
+                break;
+            }
+        }
         this.onStateChange({
             tool: this.tool,
             dashed: this.dashed,
@@ -1607,7 +1764,9 @@
             canUndo: this.undoStack.length > 0,
             canRedo: this.redoStack.length > 0,
             hasAnnotations: this.annotations.length > 0,
-            hasSelection: this.selectedIndex >= 0,
+            hasSelection: this.selectedIndices.length > 0,
+            canGroup: this.selectedIndices.length >= 2,
+            canUngroup: canUngroup,
             zoom: this.zoom,
             zoomMode: this.zoomMode
         });

@@ -51,6 +51,8 @@
     var undoBtn = document.getElementById('undo-btn');
     var redoBtn = document.getElementById('redo-btn');
     var deleteBtn = document.getElementById('delete-btn');
+    var groupBtn = document.getElementById('group-btn');
+    var ungroupBtn = document.getElementById('ungroup-btn');
     var clearBtn = document.getElementById('clear-btn');
     var gridBtn = document.getElementById('grid-btn');
     var zoomFitBtn = document.getElementById('zoom-fit');
@@ -158,6 +160,8 @@
             undoBtn.disabled = !state.canUndo;
             redoBtn.disabled = !state.canRedo;
             deleteBtn.disabled = !state.hasSelection;
+            groupBtn.disabled = !state.canGroup;
+            ungroupBtn.disabled = !state.canUngroup;
             clearBtn.disabled = !state.hasAnnotations;
 
             toolButtons.forEach(function(btn) {
@@ -340,6 +344,8 @@
     undoBtn.addEventListener('click', function() { editor.undo(); });
     redoBtn.addEventListener('click', function() { editor.redo(); });
     deleteBtn.addEventListener('click', function() { editor.deleteSelected(); });
+    groupBtn.addEventListener('click', function() { editor.groupSelected(); });
+    ungroupBtn.addEventListener('click', function() { editor.ungroupSelected(); });
     clearBtn.addEventListener('click', function() { editor.clearAll(); });
 
     function toggleGrid() {
@@ -511,11 +517,17 @@
             downloadAnnotatedImage();
             return;
         }
+        if (mod && key === 'g') {
+            e.preventDefault();
+            if (e.shiftKey) editor.ungroupSelected();
+            else editor.groupSelected();
+            return;
+        }
         if (e.key === 'Delete' || e.key === 'Backspace') {
             if (editor.cropRect) {
                 e.preventDefault();
                 editor.deleteCropSelection();
-            } else if (editor.selectedIndex >= 0) {
+            } else if (editor.selectedIndices.length > 0) {
                 e.preventDefault();
                 editor.deleteSelected();
             }
