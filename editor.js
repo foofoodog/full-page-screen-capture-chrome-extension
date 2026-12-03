@@ -2,8 +2,11 @@
     'use strict';
 
     function AnnotationEditor(options) {
+        this.baseCanvas = options.baseCanvas;
+        this.baseCtx = this.baseCanvas ? this.baseCanvas.getContext('2d') : null;
         this.canvas = options.canvas;
         this.ctx = this.canvas.getContext('2d');
+        this._renderPending = false;
         this.workspace = options.workspace;
         this.textOverlay = options.textOverlay;
         this.textInput = options.textInput;
@@ -78,9 +81,14 @@
 
         this.canvas.width = base.width;
         this.canvas.height = base.height;
+        if (this.baseCanvas) {
+            this.baseCanvas.width = base.width;
+            this.baseCanvas.height = base.height;
+        }
         this.workspace.style.display = 'inline-block';
 
         this.setZoomMode('fit');
+        this._renderBase();
         this.render();
         this._notify();
     };
@@ -270,6 +278,30 @@
         var displayH = Math.max(1, Math.round(this.baseSource.height * this.zoom));
         this.canvas.style.width = displayW + 'px';
         this.canvas.style.height = displayH + 'px';
+        if (this.baseCanvas) {
+            this.baseCanvas.style.width = displayW + 'px';
+            this.baseCanvas.style.height = displayH + 'px';
+        }
+    };
+
+    AnnotationEditor.prototype._renderBase = function() {
+        if (!this.baseSource || !this.baseCanvas || !this.baseCtx) return;
+        if (this.baseCanvas.width !== this.baseSource.width || this.baseCanvas.height !== this.baseSource.height) {
+            this.baseCanvas.width = this.baseSource.width;
+            this.baseCanvas.height = this.baseSource.height;
+        }
+        this.baseCtx.clearRect(0, 0, this.baseSource.width, this.baseSource.height);
+        this.baseCtx.drawImage(this.baseSource, 0, 0);
+    };
+
+    AnnotationEditor.prototype._scheduleRender = function() {
+        if (this._renderPending) return;
+        var self = this;
+        this._renderPending = true;
+        window.requestAnimationFrame(function() {
+            self._renderPending = false;
+            self.render();
+        });
     };
 
     AnnotationEditor.prototype._getImagePoint = function(e) {
@@ -340,6 +372,7 @@
             this.canvas.height = this.baseSource.height;
             this.setZoomMode(this.zoomMode, this.zoom);
         }
+        this._renderBase();
         this.render();
         this._notify();
     };
@@ -802,7 +835,7 @@
             this.baseSource = erasedBase;
             this.eraserCtx = ectx;
             this.eraserPrev = pt;
-            this.render();
+            this._renderBase();
             return;
         }
 
@@ -909,7 +942,7 @@
             }
 
             this.annotations[rt.index] = resized;
-            this.render();
+            this._scheduleRender();
             return;
         }
 
@@ -926,7 +959,7 @@
             }
             var combined = this.marqueeRect.additive ? this.marqueeRect.baseSelection.concat(hits) : hits;
             this.selectedIndices = this._expandGroup(combined);
-            this.render();
+            this._scheduleRender();
             return;
         }
 
@@ -998,7 +1031,7 @@
                     this.annotations[kIdx] = moved;
                 }
             }
-            this.render();
+            this._scheduleRender();
             return;
         }
 
@@ -1010,7 +1043,7 @@
             this.eraserCtx.lineTo(pt.x, pt.y);
             this.eraserCtx.stroke();
             this.eraserPrev = pt;
-            this.render();
+            this._renderBase();
             return;
         }
 
@@ -1086,7 +1119,7 @@
             this.draft.x2 = x2;
             this.draft.y2 = y2;
         }
-        this.render();
+        this._scheduleRender();
     };
 
     AnnotationEditor.prototype._onMouseUp = function() {
@@ -1271,6 +1304,7 @@
         this.canvas.width = w;
         this.canvas.height = h;
         this.setZoomMode(this.zoomMode, this.zoom);
+        this._renderBase();
         this.render();
         this._notify();
     };
@@ -1322,6 +1356,7 @@
         this.baseSource = clearedBase;
         this.cropRect = null;
         this.cropBar.style.display = 'none';
+        this._renderBase();
         this.render();
         this._notify();
     };
@@ -1379,6 +1414,7 @@
         this.selectedIndices = [this.annotations.length - 1];
         this.canvas.className = 'tool-select';
         this.canvas.style.cursor = '';
+        this._renderBase();
         this.render();
         this._notify();
     };
@@ -1486,6 +1522,7 @@
         this._pushUndo();
         fctx.putImageData(imgData, 0, 0);
         this.baseSource = filledBase;
+        this._renderBase();
         this.render();
         this._notify();
     };
@@ -1645,7 +1682,9 @@
         var showOverlays = includeOverlays !== false;
 
         ctx.clearRect(0, 0, this.baseSource.width, this.baseSource.height);
-        ctx.drawImage(this.baseSource, 0, 0);
+        if (targetCtx || !this.baseCanvas) {
+            ctx.drawImage(this.baseSource, 0, 0);
+        }
 
         if (showOverlays && this.showGrid && this.gridSize >= 4) {
             ctx.save();

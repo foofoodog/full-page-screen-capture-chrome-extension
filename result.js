@@ -10,6 +10,7 @@
     var downloadBtn = document.getElementById('download');
     var errorEl = document.getElementById('error');
     var workspace = document.getElementById('workspace');
+    var baseCanvas = document.getElementById('base-canvas');
     var canvas = document.getElementById('editor-canvas');
     var textOverlay = document.getElementById('text-overlay');
     var textInput = document.getElementById('text-input');
@@ -149,6 +150,7 @@
     filenameEl.textContent = filename;
 
     var editor = new window.AnnotationEditor({
+        baseCanvas: baseCanvas,
         canvas: canvas,
         workspace: workspace,
         textOverlay: textOverlay,

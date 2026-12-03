@@ -335,7 +335,14 @@ main {
   line-height: 0;
 }
 
+#base-canvas {
+  display: block;
+}
+
 #editor-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
   display: block;
   cursor: crosshair;
 }
